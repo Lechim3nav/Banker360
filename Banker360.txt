@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Danske Bank — Meeting Prep</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.23.6/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%;
+      background: #003F63;   /* Danske navy as page background — frames the app */
+      overflow: hidden;
+    }
+    #root {
+      height: 100%; width: 100%;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      overflow: hidden;
+    }
+    /* The app panel — centred column, max readable width */
+    .app-shell {
+      width: 100%;
+      max-width: 560px;       /* sweet spot: readable on all screens */
+      min-width: 320px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #F4F6F8;
+      box-shadow: 0 0 60px rgba(0,0,0,0.4);
+    }
+    /* On very wide screens, show a subtle branded background */
+    @media (min-width: 900px) {
+      body { background: #002744; }
+    }
+    input, select, button { font-family: 'Helvetica Neue', Arial, sans-serif; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #F4F6F8; }
+    ::-webkit-scrollbar-thumb { background: #D8E0E8; border-radius: 2px; }
+    @keyframes dbfadeup { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes dbpulse { 0%,100%{opacity:.25;transform:scale(.75)} 50%{opacity:1;transform:scale(1)} }
+    @keyframes pulse { 0%,100%{opacity:.25;transform:scale(.75)} 50%{opacity:1;transform:scale(1)} }
+    input::placeholder { color: #A8B4C0; }
+    select option { background: #fff; color: #1A2638; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+// ─── Danske Bank Design Tokens ────────────────────────────────────────────────
+// Primary: #003F63  Secondary navy: #002744  Accent teal: #007FA3
+// Light bg: #F4F6F8  Divider: #D8E0E8  Text: #1A1A2E  Muted: #6B7A8D
+// Success: #1A7A4A  Warning: #B45309  Danger: #C0392B  White: #FFFFFF
+
+const DB = {
+navy:    “#003F63”,
+navyDk:  “#002744”,
+teal:    “#007FA3”,
+tealLt:  “#E6F3F8”,
+bg:      “#F4F6F8”,
+bgCard:  “#FFFFFF”,
+border:  “#D8E0E8”,
+borderDk:”#B8C8D8”,
+text:    “#1A2638”,
+muted:   “#6B7A8D”,
+mutedLt: “#A8B4C0”,
+success: “#1A7A4A”,
+successBg:”#EAF5EE”,
+warning: “#925C00”,
+warningBg:”#FEF3E2”,
+danger:  “#C0392B”,
+dangerBg:”#FDECEA”,
+white:   “#FFFFFF”,
+};
+
+// ─── Client Database ──────────────────────────────────────────────────────────
+
+const CLIENTS = [
+{
+id: 1, name: “A.P. Møller - Mærsk”, shortName: “MAERSK”,
+cfo: “Patrick Jany”, sector: “Shipping & Logistics”,
+subsector: “Container Shipping & Integrated Logistics”, country: “Denmark”, flag: “🇩🇰”,
+rating: “BBB+”, ratingTrend: “stable”, revenue: “€46.2B”, revenueRaw: 46200,
+ebitdaMargin: “17.3%”, ebitdaMarginRaw: 17.3, netDebt: “€8.1B”,
+leverage: “1.0x”, leverageRaw: 1.0, employees: 110000,
+rm: “Lars Petersen”, meetingDate: “14 Apr 2026”, meetingDaysAway: 4,
+totalExposure: “€1.2B”, relationshipSince: 1998, primaryBank: true,
+peers: [
+{ name: “Mærsk”,          revenue: 46200, ebitdaMargin: 17.3, leverage: 1.0, rating: “BBB+”, isClient: true,  roic: 9.4,  revenueGrowth: -8.1 },
+{ name: “MSC”,            revenue: 58000, ebitdaMargin: 22.1, leverage: 0.6, rating: “A-”,   isClient: false, roic: 14.2, revenueGrowth: 2.3 },
+{ name: “CMA CGM”,        revenue: 47800, ebitdaMargin: 18.4, leverage: 1.2, rating: “BBB+”, isClient: false, roic: 10.1, revenueGrowth: -4.2 },
+{ name: “Hapag-Lloyd”,    revenue: 22100, ebitdaMargin: 15.6, leverage: 0.8, rating: “BBB”,  isClient: false, roic: 8.7,  revenueGrowth: -12.4 },
+{ name: “Evergreen”,      revenue: 15400, ebitdaMargin: 13.2, leverage: 1.4, rating: “BBB-”, isClient: false, roic: 7.2,  revenueGrowth: -6.8 },
+],
+},
+{
+id: 2, name: “Novo Nordisk”, shortName: “NOVO”,
+cfo: “Karsten Munk Knudsen”, sector: “Pharmaceuticals & Life Sciences”,
+subsector: “Diabetes & Obesity Biologics”, country: “Denmark”, flag: “🇩🇰”,
+rating: “AA-”, ratingTrend: “positive”, revenue: “€33.7B”, revenueRaw: 33700,
+ebitdaMargin: “46.8%”, ebitdaMarginRaw: 46.8, netDebt: “€2.1B”,
+leverage: “0.1x”, leverageRaw: 0.1, employees: 63400,
+rm: “Mette Andersen”, meetingDate: “17 Apr 2026”, meetingDaysAway: 7,
+totalExposure: “€850M”, relationshipSince: 2003, primaryBank: true,
+peers: [
+{ name: “Novo Nordisk”,   revenue: 33700, ebitdaMargin: 46.8, leverage: 0.1, rating: “AA-”,  isClient: true,  roic: 58.2, revenueGrowth: 24.7 },
+{ name: “Eli Lilly”,      revenue: 45000, ebitdaMargin: 41.2, leverage: 0.8, rating: “A+”,   isClient: false, roic: 44.1, revenueGrowth: 32.1 },
+{ name: “Sanofi”,         revenue: 41300, ebitdaMargin: 28.4, leverage: 1.1, rating: “A”,    isClient: false, roic: 11.8, revenueGrowth: 4.2 },
+{ name: “AstraZeneca”,    revenue: 45200, ebitdaMargin: 32.1, leverage: 1.4, rating: “A-”,   isClient: false, roic: 14.6, revenueGrowth: 13.4 },
+{ name: “Roche”,          revenue: 58100, ebitdaMargin: 38.6, leverage: 0.6, rating: “AA”,   isClient: false, roic: 22.3, revenueGrowth: 1.1 },
+],
+},
+{
+id: 3, name: “Ørsted”, shortName: “ORSTED”,
+cfo: “Rasmus Krejberg”, sector: “Renewable Energy & Utilities”,
+subsector: “Offshore Wind Development & Operations”, country: “Denmark”, flag: “🇩🇰”,
+rating: “BBB+”, ratingTrend: “negative”, revenue: “€11.4B”, revenueRaw: 11400,
+ebitdaMargin: “28.4%”, ebitdaMarginRaw: 28.4, netDebt: “€18.6B”,
+leverage: “5.8x”, leverageRaw: 5.8, employees: 8600,
+rm: “Lars Petersen”, meetingDate: “22 Apr 2026”, meetingDaysAway: 12,
+totalExposure: “€2.4B”, relationshipSince: 2009, primaryBank: true,
+peers: [
+{ name: “Ørsted”,          revenue: 11400, ebitdaMargin: 28.4, leverage: 5.8, rating: “BBB+”, isClient: true,  roic: 6.1,  revenueGrowth: 3.2 },
+{ name: “Iberdrola”,       revenue: 40200, ebitdaMargin: 34.1, leverage: 4.2, rating: “BBB+”, isClient: false, roic: 7.8,  revenueGrowth: 8.4 },
+{ name: “RWE Renewables”,  revenue: 28600, ebitdaMargin: 22.8, leverage: 3.1, rating: “BBB+”, isClient: false, roic: 9.2,  revenueGrowth: 11.6 },
+{ name: “Vattenfall”,      revenue: 22100, ebitdaMargin: 19.4, leverage: 3.8, rating: “BBB”,  isClient: false, roic: 5.4,  revenueGrowth: 5.1 },
+{ name: “EDP Renewables”,  revenue: 3800,  ebitdaMargin: 41.2, leverage: 4.9, rating: “BBB+”, isClient: false, roic: 8.9,  revenueGrowth: 14.6 },
+],
+},
+{
+id: 4, name: “Danfoss”, shortName: “DANFOSS”,
+cfo: “Lone Møller Olsen”, sector: “Manufacturing & Logistics”,
+subsector: “Industrial Climate & Energy Efficiency”, country: “Denmark”, flag: “🇩🇰”,
+rating: “BBB+”, ratingTrend: “stable”, revenue: “€8.5B”, revenueRaw: 8500,
+ebitdaMargin: “16.4%”, ebitdaMarginRaw: 16.4, netDebt: “€3.2B”,
+leverage: “2.3x”, leverageRaw: 2.3, employees: 42000,
+rm: “Mette Andersen”, meetingDate: “28 Apr 2026”, meetingDaysAway: 18,
+totalExposure: “€620M”, relationshipSince: 2005, primaryBank: false,
+peers: [
+{ name: “Danfoss”,         revenue: 8500,  ebitdaMargin: 16.4, leverage: 2.3, rating: “BBB+”, isClient: true,  roic: 12.1, revenueGrowth: 4.8 },
+{ name: “ABB”,             revenue: 32100, ebitdaMargin: 18.2, leverage: 0.6, rating: “A”,    isClient: false, roic: 16.4, revenueGrowth: 3.2 },
+{ name: “Grundfos”,        revenue: 4800,  ebitdaMargin: 14.8, leverage: 1.8, rating: “BBB+”, isClient: false, roic: 11.2, revenueGrowth: 6.1 },
+{ name: “Alfa Laval”,      revenue: 5900,  ebitdaMargin: 20.3, leverage: 1.2, rating: “A-”,   isClient: false, roic: 18.6, revenueGrowth: 9.4 },
+{ name: “Rockwell Auto.”,  revenue: 9200,  ebitdaMargin: 19.1, leverage: 1.9, rating: “A-”,   isClient: false, roic: 17.3, revenueGrowth: 2.1 },
+],
+},
+{
+id: 5, name: “LEGO Group”, shortName: “LEGO”,
+cfo: “Casper Brændgaard Rasmussen”, sector: “Retail & Consumer”,
+subsector: “Branded Consumer Goods & Toys”, country: “Denmark”, flag: “🇩🇰”,
+rating: “A”, ratingTrend: “stable”, revenue: “€9.9B”, revenueRaw: 9900,
+ebitdaMargin: “30.2%”, ebitdaMarginRaw: 30.2, netDebt: “€0.4B”,
+leverage: “0.1x”, leverageRaw: 0.1, employees: 28000,
+rm: “Thomas Brandt”, meetingDate: “2 May 2026”, meetingDaysAway: 22,
+totalExposure: “€420M”, relationshipSince: 2001, primaryBank: false,
+peers: [
+{ name: “LEGO Group”,      revenue: 9900,  ebitdaMargin: 30.2, leverage: 0.1, rating: “A”,    isClient: true,  roic: 38.4, revenueGrowth: 12.8 },
+{ name: “Hasbro”,          revenue: 5200,  ebitdaMargin: 16.8, leverage: 3.4, rating: “BBB-”, isClient: false, roic: 8.4,  revenueGrowth: -6.2 },
+{ name: “Mattel”,          revenue: 5400,  ebitdaMargin: 14.2, leverage: 2.8, rating: “BB+”,  isClient: false, roic: 9.1,  revenueGrowth: 1.4 },
+{ name: “Playmobil”,       revenue: 680,   ebitdaMargin: 8.4,  leverage: 4.1, rating: “BB”,   isClient: false, roic: 4.2,  revenueGrowth: -3.8 },
+{ name: “Spin Master”,     revenue: 2100,  ebitdaMargin: 18.6, leverage: 0.8, rating: “BBB”,  isClient: false, roic: 14.8, revenueGrowth: 8.2 },
+],
+},
+{
+id: 6, name: “Equinor”, shortName: “EQNR”,
+cfo: “Torgrim Reitan”, sector: “Oil, Gas & Energy Transition”,
+subsector: “Integrated Oil & Gas / Offshore Renewables”, country: “Norway”, flag: “🇳🇴”,
+rating: “AA-”, ratingTrend: “stable”, revenue: “€112.4B”, revenueRaw: 112400,
+ebitdaMargin: “38.2%”, ebitdaMarginRaw: 38.2, netDebt: “€14.8B”,
+leverage: “0.3x”, leverageRaw: 0.3, employees: 22000,
+rm: “Søren Holm”, meetingDate: “16 Apr 2026”, meetingDaysAway: 6,
+totalExposure: “€1.8B”, relationshipSince: 1995, primaryBank: true,
+peers: [
+{ name: “Equinor”,       revenue: 112400, ebitdaMargin: 38.2, leverage: 0.3, rating: “AA-”,  isClient: true,  roic: 18.4, revenueGrowth: -4.2 },
+{ name: “Shell”,         revenue: 316000, ebitdaMargin: 22.4, leverage: 0.5, rating: “A+”,   isClient: false, roic: 12.8, revenueGrowth: -8.1 },
+{ name: “TotalEnergies”, revenue: 218000, ebitdaMargin: 24.1, leverage: 0.6, rating: “A+”,   isClient: false, roic: 11.2, revenueGrowth: -2.8 },
+{ name: “BP”,            revenue: 196000, ebitdaMargin: 18.6, leverage: 1.1, rating: “A”,    isClient: false, roic: 8.4,  revenueGrowth: -6.4 },
+{ name: “Eni”,           revenue: 98000,  ebitdaMargin: 21.3, leverage: 0.8, rating: “A-”,   isClient: false, roic: 9.8,  revenueGrowth: -1.2 },
+],
+},
+{
+id: 7, name: “IKEA (Ingka Group)”, shortName: “IKEA”,
+cfo: “Juvencio Maeztu”, sector: “Retail & Consumer”,
+subsector: “Home Furnishings & Retail”, country: “Sweden / Netherlands”, flag: “🇸🇪”,
+rating: “A-”, ratingTrend: “stable”, revenue: “€47.6B”, revenueRaw: 47600,
+ebitdaMargin: “9.8%”, ebitdaMarginRaw: 9.8, netDebt: “€6.2B”,
+leverage: “1.3x”, leverageRaw: 1.3, employees: 231000,
+rm: “Camilla Vestergaard”, meetingDate: “19 Apr 2026”, meetingDaysAway: 9,
+totalExposure: “€780M”, relationshipSince: 2008, primaryBank: false,
+peers: [
+{ name: “IKEA (Ingka)”,  revenue: 47600, ebitdaMargin: 9.8,  leverage: 1.3, rating: “A-”,   isClient: true,  roic: 11.2, revenueGrowth: 6.1 },
+{ name: “Wayfair”,       revenue: 12800, ebitdaMargin: 3.4,  leverage: 2.8, rating: “BB”,   isClient: false, roic: -2.4, revenueGrowth: 4.2 },
+{ name: “Williams-Sonoma”,revenue: 7600, ebitdaMargin: 18.6, leverage: 0.4, rating: “BBB+”, isClient: false, roic: 28.4, revenueGrowth: 2.8 },
+{ name: “H&M Group”,     revenue: 22400, ebitdaMargin: 12.1, leverage: 0.6, rating: “A-”,   isClient: false, roic: 14.8, revenueGrowth: 3.4 },
+{ name: “Zara / Inditex”,revenue: 35900, ebitdaMargin: 22.4, leverage: 0.1, rating: “A”,    isClient: false, roic: 26.1, revenueGrowth: 10.4 },
+],
+},
+{
+id: 8, name: “Volvo Group”, shortName: “VOLVO”,
+cfo: “Tina Hellström”, sector: “Automotive & Industrials”,
+subsector: “Commercial Vehicles & Electrification”, country: “Sweden”, flag: “🇸🇪”,
+rating: “A-”, ratingTrend: “stable”, revenue: “€46.8B”, revenueRaw: 46800,
+ebitdaMargin: “14.2%”, ebitdaMarginRaw: 14.2, netDebt: “€1.2B”,
+leverage: “0.2x”, leverageRaw: 0.2, employees: 108000,
+rm: “Lars Petersen”, meetingDate: “24 Apr 2026”, meetingDaysAway: 14,
+totalExposure: “€940M”, relationshipSince: 2002, primaryBank: false,
+peers: [
+{ name: “Volvo Group”,   revenue: 46800, ebitdaMargin: 14.2, leverage: 0.2, rating: “A-”,   isClient: true,  roic: 22.4, revenueGrowth: -2.1 },
+{ name: “Daimler Trucks”,revenue: 55200, ebitdaMargin: 15.8, leverage: 0.4, rating: “A”,    isClient: false, roic: 19.8, revenueGrowth: -4.6 },
+{ name: “TRATON / MAN”,  revenue: 44100, ebitdaMargin: 11.4, leverage: 0.8, rating: “BBB+”, isClient: false, roic: 14.2, revenueGrowth: -6.8 },
+{ name: “PACCAR”,        revenue: 33800, ebitdaMargin: 16.4, leverage: 0.1, rating: “A+”,   isClient: false, roic: 24.1, revenueGrowth: -1.4 },
+{ name: “CNH Industrial”,revenue: 19200, ebitdaMargin: 12.8, leverage: 1.4, rating: “BBB+”, isClient: false, roic: 12.6, revenueGrowth: -8.2 },
+],
+},
+{
+id: 9, name: “Telenor”, shortName: “TELNR”,
+cfo: “Kasper Sundsbo-Lie”, sector: “Telecommunications”,
+subsector: “Mobile & Broadband Networks”, country: “Norway”, flag: “🇳🇴”,
+rating: “BBB+”, ratingTrend: “stable”, revenue: “€12.8B”, revenueRaw: 12800,
+ebitdaMargin: “38.6%”, ebitdaMarginRaw: 38.6, netDebt: “€11.4B”,
+leverage: “2.3x”, leverageRaw: 2.3, employees: 17000,
+rm: “Søren Holm”, meetingDate: “30 Apr 2026”, meetingDaysAway: 20,
+totalExposure: “€560M”, relationshipSince: 2006, primaryBank: false,
+peers: [
+{ name: “Telenor”,       revenue: 12800, ebitdaMargin: 38.6, leverage: 2.3, rating: “BBB+”, isClient: true,  roic: 8.4,  revenueGrowth: 2.1 },
+{ name: “Telia”,         revenue: 8400,  ebitdaMargin: 31.2, leverage: 2.8, rating: “BBB”,  isClient: false, roic: 6.2,  revenueGrowth: -1.4 },
+{ name: “Deutsche Telekom”,revenue: 114000,ebitdaMargin:40.1, leverage: 2.6, rating: “BBB+”, isClient: false, roic: 7.8,  revenueGrowth: 4.2 },
+{ name: “Orange”,        revenue: 44200, ebitdaMargin: 35.4, leverage: 2.4, rating: “BBB+”, isClient: false, roic: 6.8,  revenueGrowth: 1.8 },
+{ name: “Swisscom”,      revenue: 11200, ebitdaMargin: 42.8, leverage: 1.8, rating: “A-”,   isClient: false, roic: 11.2, revenueGrowth: 0.8 },
+],
+},
+{
+id: 10, name: “Nokia”, shortName: “NOKIA”,
+cfo: “Marco Wiren”, sector: “Technology & Networks”,
+subsector: “Telecom Network Equipment & Licensing”, country: “Finland”, flag: “🇫🇮”,
+rating: “BBB”, ratingTrend: “positive”, revenue: “€21.9B”, revenueRaw: 21900,
+ebitdaMargin: “12.4%”, ebitdaMarginRaw: 12.4, netDebt: “€2.8B”,
+leverage: “1.0x”, leverageRaw: 1.0, employees: 86000,
+rm: “Mette Andersen”, meetingDate: “6 May 2026”, meetingDaysAway: 26,
+totalExposure: “€380M”, relationshipSince: 2011, primaryBank: false,
+peers: [
+{ name: “Nokia”,         revenue: 21900, ebitdaMargin: 12.4, leverage: 1.0, rating: “BBB”,  isClient: true,  roic: 8.2,  revenueGrowth: -4.8 },
+{ name: “Ericsson”,      revenue: 24100, ebitdaMargin: 9.8,  leverage: 1.4, rating: “BBB-”, isClient: false, roic: 5.4,  revenueGrowth: -8.2 },
+{ name: “Huawei”,        revenue: 99200, ebitdaMargin: 14.6, leverage: 0.4, rating: “NR”,   isClient: false, roic: 6.8,  revenueGrowth: 3.4 },
+{ name: “Cisco”,         revenue: 53800, ebitdaMargin: 28.4, leverage: 0.2, rating: “AA-”,  isClient: false, roic: 16.4, revenueGrowth: 2.1 },
+{ name: “Samsung Networks”,revenue: 16400,ebitdaMargin:11.2, leverage: 0.1, rating: “A”,    isClient: false, roic: 9.8,  revenueGrowth: 6.4 },
+],
+},
+{
+id: 11, name: “H&M Group”, shortName: “H&M”,
+cfo: “Adam Karlsson”, sector: “Retail & Consumer”,
+subsector: “Fast Fashion & Omnichannel Retail”, country: “Sweden”, flag: “🇸🇪”,
+rating: “A-”, ratingTrend: “stable”, revenue: “€22.4B”, revenueRaw: 22400,
+ebitdaMargin: “12.1%”, ebitdaMarginRaw: 12.1, netDebt: “€3.1B”,
+leverage: “0.6x”, leverageRaw: 0.6, employees: 155000,
+rm: “Camilla Vestergaard”, meetingDate: “8 May 2026”, meetingDaysAway: 28,
+totalExposure: “€650M”, relationshipSince: 2000, primaryBank: false,
+peers: [
+{ name: “H&M Group”,     revenue: 22400, ebitdaMargin: 12.1, leverage: 0.6, rating: “A-”,   isClient: true,  roic: 14.8, revenueGrowth: 3.4 },
+{ name: “Zara / Inditex”,revenue: 35900, ebitdaMargin: 22.4, leverage: 0.1, rating: “A”,    isClient: false, roic: 26.1, revenueGrowth: 10.4 },
+{ name: “Primark”,       revenue: 9800,  ebitdaMargin: 11.8, leverage: 0.2, rating: “BBB+”, isClient: false, roic: 18.2, revenueGrowth: 7.8 },
+{ name: “Zalando”,       revenue: 10800, ebitdaMargin: 5.2,  leverage: 0.8, rating: “BBB”,  isClient: false, roic: 6.4,  revenueGrowth: 5.2 },
+{ name: “Mango”,         revenue: 3600,  ebitdaMargin: 14.6, leverage: 0.4, rating: “BB+”,  isClient: false, roic: 16.8, revenueGrowth: 14.2 },
+],
+},
+];
+
+const SECTORS = [“All Sectors”,“Shipping & Logistics”,“Pharmaceuticals & Life Sciences”,“Renewable Energy & Utilities”,“Manufacturing & Logistics”,“Retail & Consumer”,“Oil, Gas & Energy Transition”,“Automotive & Industrials”,“Telecommunications”,“Technology & Networks”];
+
+// ─── Local Content Engine ─────────────────────────────────────────────────────
+// Rich sector-specific news and talking points — no API required
+
+const SECTOR_CONTENT = {
+“Shipping & Logistics”: {
+news: [
+{ headline: “Red Sea disruptions drive freight rates to 18-month highs”, summary: “Ongoing Houthi attacks in the Red Sea have forced container lines to reroute vessels around the Cape of Good Hope, adding 10–14 days to Asia-Europe voyages and driving spot freight rates up 40% since January 2026. The disruptions are straining global supply chains and boosting short-term shipping revenues.”, impact: “positive”, tag: “Freight Rates”, relevance: (c) => `${c.name}'s container shipping segment benefits directly from elevated spot rates, but the rerouting adds significant bunker and operating costs that partially offset the revenue uplift.` },
+{ headline: “EU Carbon Border Adjustment Mechanism expands to shipping from 2027”, summary: “The European Commission has confirmed that maritime shipping will be fully incorporated into the EU ETS from 2027, requiring carriers to purchase carbon allowances for all voyages to and from EU ports. Analysts estimate an additional cost of €3–8 per tonne of cargo for major shipping lanes.”, impact: “negative”, tag: “EU ETS”, relevance: (c) => `As the world's second-largest container line by volume, ${c.name} faces a material carbon cost burden — accelerating the green methanol fleet transition becomes both a compliance and competitive necessity.` },
+{ headline: “Logistics M&A wave: e-commerce fulfilment assets at premium valuations”, summary: “Private equity and strategic buyers are paying 18–22x EBITDA for last-mile logistics and fulfilment assets across Europe and North America, driven by structural e-commerce growth. Several major carriers are using the window to monetise non-core logistics subsidiaries at historically high valuations.”, impact: “positive”, tag: “M&A”, relevance: (c) => `${c.name}'s integrated logistics segment — warehousing, customs brokerage, air freight — could be valued at a significant premium in a partial disposal, supporting the deleveraging agenda.` },
+{ headline: “IMO 2026 low-sulphur fuel requirements tighten enforcement”, summary: “The International Maritime Organization has strengthened enforcement of its 0.5% sulphur cap regulation, with port state control inspections in European waters increasing 35% year-on-year. Non-compliant vessels face detention and significant fines, accelerating fleet scrapping of older tonnage.”, impact: “neutral”, tag: “Regulation”, relevance: (c) => `${c.name}'s modern, compliant fleet is well-positioned under tightening IMO enforcement, but older vessels in third-party charters require contractual review to manage compliance risk.` },
+{ headline: “Green methanol bunkering infrastructure expands in Northern Europe”, summary: “A consortium of Danish and Dutch port authorities has committed €1.8B to green methanol bunkering infrastructure at Rotterdam, Antwerp, and Copenhagen, with first commercial supply expected by Q3 2027. The investment underpins the business case for methanol-capable newbuild orders.”, impact: “positive”, tag: “Green Fuels”, relevance: (c) => `${c.name}'s green methanol newbuild programme is strategically aligned with emerging bunkering infrastructure — first-mover advantage in green corridors could justify a sustainability-linked financing premium.` },
+],
+points: (c) => [
+{ topic: “Green fleet financing — methanol newbuilds”, priority: “high”, point: `${c.name}'s decarbonisation commitment requires financing 20+ methanol-capable newbuild vessels over the next 5 years at an estimated cost of €4–6B. Export credit agency (ECA) financing from EKF combined with green bonds and sustainability-linked facilities offers the optimal funding mix — reducing cost of capital while demonstrating ESG leadership to rating agencies and investors.`, products: [{ product: “ECA-backed Export Finance”, rationale: “Blended EKF/GIEK-guaranteed structure significantly reduces cost of methanol newbuild financing vs pure bank debt.” }, { product: “Green Bond”, rationale: “Capital markets execution for green fleet programme — targets ESG investor base and improves funding diversification.” }] },
+{ topic: “Working capital — freight rate volatility hedge”, priority: “high”, point: `Spot freight rate volatility creates significant working capital swings for ${c.name}. When spot rates drop sharply (as in 2023–24), contracted volume commitments create cash flow risk. A committed revolving credit facility with a larger headroom buffer, combined with freight rate derivatives, would protect against a rapid rate reversal scenario as Red Sea disruptions normalise.`, products: [{ product: “Revolving Credit Facility (upsized)”, rationale: “Provides liquidity buffer against a freight rate correction scenario without increasing permanent debt.” }, { product: “Freight Rate Derivatives”, rationale: “Forward freight agreements hedge contracted volume vs spot rate risk across key trade lanes.” }] },
+{ topic: “EU ETS cost management”, priority: “medium”, point: `The expansion of EU ETS to shipping creates a multi-year cost headwind for ${c.name} estimated at €200–400M annually by 2028 depending on carbon allowance prices. Building an ETS allowance management strategy now — including forward purchasing of carbon credits at current prices — would hedge against allowance price escalation and provide budget certainty.`, products: [{ product: “Carbon Allowance Hedging”, rationale: “Forward purchase of EU ETS allowances at current prices locks in cost certainty and may generate mark-to-market gains.” }] },
+{ topic: “Logistics M&A — strategic disposal opportunity”, priority: “medium”, point: `With logistics M&A multiples at 18–22x EBITDA, ${c.name} has a rare window to monetise non-core logistics assets at peak valuations. A structured disposal of select warehousing or customs brokerage assets could generate €2–4B in proceeds, supporting balance sheet optimisation and re-investment in core ocean and air freight capabilities.`, products: [{ product: “M&A Disposal Advisory”, rationale: “Process management, buyer identification, and valuation for logistics asset monetisation at premium market multiples.” }] },
+{ topic: “FX risk — multi-currency revenue hedging”, priority: “low”, point: `${c.name} earns revenue across USD, EUR, CNY, and GBP but reports in USD. The recent USD weakness (down 6% vs EUR YTD 2026) creates EUR-reported earnings headwinds. A systematic FX hedging programme covering 12-month forward contracts on EUR/USD and GBP/USD exposures would reduce earnings volatility and support analyst forecast accuracy.`, products: [{ product: “FX Forward Programme”, rationale: “Rolling 12-month hedge on major currency pairs — reduces P&L volatility and supports earnings guidance.” }] },
+],
+},
+“Manufacturing & Logistics”: {
+news: [
+{ headline: “EU Energy Efficiency Directive drives surge in industrial heat pump demand”, summary: “The revised EU Energy Efficiency Directive, entering enforcement phase in 2026, requires large industrial facilities to implement energy management systems and achieve minimum 1.5% annual energy savings. Industrial heat pump demand has surged 34% year-on-year as manufacturers accelerate decarbonisation of heating and cooling processes.”, impact: “positive”, tag: “Energy Efficiency”, relevance: (c) => `${c.name}'s climate and energy efficiency solutions are directly in demand from industrial customers facing mandatory efficiency targets — this is a structural growth driver for the core product portfolio.` },
+{ headline: “Building retrofit wave accelerates as EU EPBD enforcement begins”, summary: “The Energy Performance of Buildings Directive (EPBD) mandatory retrofit timeline has triggered a €180B European building upgrade cycle, with demand for heat pumps, variable speed drives, and smart controls reaching record levels. Contractors report 18–24 month order backlogs for major building systems components.”, impact: “positive”, tag: “Buildings Market”, relevance: (c) => `${c.name}'s HVACR and building automation product lines are central to the building retrofit value chain — the order backlog environment supports strong revenue visibility into 2027–28.` },
+{ headline: “US tariffs on Danish industrial goods create pricing uncertainty”, summary: “The Trump administration’s reciprocal tariff framework has placed a 15% tariff on a range of Danish industrial goods entering the US market, affecting manufacturers of pumps, drives, and HVAC equipment. Several European manufacturers are accelerating US production localisation to mitigate the impact.”, impact: “negative”, tag: “US Tariffs”, relevance: (c) => `${c.name}'s US revenue exposure requires a strategic review of tariff pass-through pricing and manufacturing localisation options — a discussion with the CFO on the financial impact and mitigation plan is timely.` },
+{ headline: “Data centre boom drives unprecedented demand for cooling solutions”, summary: “The global AI infrastructure buildout has created record demand for industrial cooling solutions, with hyperscaler data centre cooling capex expected to grow at 28% CAGR through 2028. Liquid cooling, district cooling, and precision air management solutions are commanding premium prices and multi-year supply agreements.”, impact: “positive”, tag: “Data Centres”, relevance: (c) => `${c.name}'s cooling technology portfolio is well-positioned to capture the data centre boom — a dedicated sales force expansion and new product investment in this vertical could represent a significant incremental growth opportunity.` },
+{ headline: “ECB rate cuts reduce financing costs for capital goods buyers”, summary: “The ECB’s ongoing rate cutting cycle has reduced financing costs for industrial buyers, supporting demand for capital goods with longer payback periods. Industrial equipment orders have increased 8% year-on-year in Q1 2026, with energy efficiency upgrades accounting for the fastest-growing subcategory.”, impact: “positive”, tag: “Rate Environment”, relevance: (c) => `Lower financing costs for ${c.name}'s industrial customers improve the economics of energy efficiency investments, accelerating purchase decisions and supporting demand visibility into the medium term.` },
+],
+points: (c) => [
+{ topic: “US tariff impact — pricing and localisation strategy”, priority: “high”, point: `The 15% US tariff on Danish industrial goods creates an estimated €120–200M annual headwind for ${c.name}'s US segment if not mitigated. The strategic response involves pricing decisions, supply chain restructuring, and potentially accelerating US manufacturing investment. A financing package that supports US capex investment — potentially with US Export-Import Bank support — would address the structural issue while the CFO navigates the near-term pricing impact.`, products: [{ product: “US Capex Facility”, rationale: “Dedicated financing for US manufacturing investment to localise production and mitigate tariff exposure.” }, { product: “Trade Finance Advisory”, rationale: “Optimises supply chain structure and payment terms to minimise tariff burden during transition period.” }] },
+{ topic: “Data centre cooling — growth financing”, priority: “high”, point: `The hyperscaler data centre cooling opportunity represents a multi-billion euro addressable market for ${c.name}'s cooling product lines. Capturing meaningful share requires dedicated R&D investment, expanded production capacity, and a specialised sales force. A ring-fenced growth facility targeting the data centre vertical would allow disciplined investment without impacting the core P&L — and positions Danske as a strategic partner in ${c.name}'s fastest-growing segment.`, products: [{ product: “Strategic Growth Facility”, rationale: “Dedicated capex and working capital facility for data centre vertical expansion, with milestone-based drawdown.” }] },
+{ topic: “Sustainability-linked refinancing”, priority: “medium”, point: `${c.name}'s strong ESG credentials — as a manufacturer of energy efficiency solutions — justify a sustainability-linked financing structure with ambitious targets. A refinancing of the existing revolving credit facility with margin ratchets linked to customer energy savings enabled, Scope 3 emissions reduced, and renewable energy share in manufacturing would both reduce financing cost and differentiate ${c.name} in the SLL market.`, products: [{ product: “Sustainability-Linked Loan (SLL)”, rationale: “Refinances RCF with customer energy savings KPI — Danfoss is uniquely positioned as the KPI is core business.” }] },
+{ topic: “M&A — bolt-on acquisitions in adjacencies”, priority: “medium”, point: `With ${c.leverage} leverage and strong cash generation, ${c.name} has balance sheet capacity for strategic bolt-on acquisitions in adjacent climate and energy technology segments. Digital building controls, EV charging management systems, and hydrogen compression technology are all areas where targeted acquisitions could accelerate market entry. Danske's M&A advisory team can provide origination, valuation, and financing support.`, products: [{ product: “M&A Advisory”, rationale: “Target origination and deal execution support for bolt-on acquisitions in climate tech adjacencies.” }, { product: “Acquisition Finance”, rationale: “Committed bridge financing for acquisitions — allows rapid execution without rating impact.” }] },
+{ topic: “FX hedging — multi-currency exposure management”, priority: “low”, point: `With manufacturing in Denmark, Germany, and Asia, and sales across 100+ countries, ${c.name} carries complex multi-currency exposure. A systematic FX programme covering USD, CNY, INR, and GBP exposures through a combination of forwards and options would reduce earnings volatility and support the precision required for quarterly guidance.`, products: [{ product: “FX Hedging Programme”, rationale: “Systematic multi-currency hedging reduces translational and transactional FX risk across the global footprint.” }] },
+],
+},
+
+“Pharmaceuticals & Life Sciences”: {
+news: [
+{ headline: “EU approval of next-generation GLP-1 oral formulations reshapes obesity market”, summary: “The European Medicines Agency has granted conditional approval to oral GLP-1 receptor agonists in tablet form, eliminating the need for weekly injections. The breakthrough addresses the primary adoption barrier for obesity treatment and is expected to double the addressable patient population in Europe from 14M to 28M by 2028.”, impact: “positive”, tag: “GLP-1 Pipeline”, relevance: (c) => `${c.name}'s leading position in GLP-1 therapeutics means oral formulation approvals directly strengthen the core franchise and accelerate the already-exceptional revenue trajectory.` },
+{ headline: “EU pharma pricing reform threatens reference pricing across member states”, summary: “The revised EU Pharmaceutical Legislation, adopted in early 2026, introduces stricter cross-border reference pricing and reduces periods of data exclusivity for certain blockbuster drugs. Analysts estimate a 5–8% impact on average net selling prices for branded biologics by 2028.”, impact: “negative”, tag: “Pricing Reform”, relevance: (c) => `As the European market accounts for ~30% of ${c.name}'s global revenues, the pricing reform creates a medium-term headwind requiring active government affairs engagement and pricing strategy adjustment.` },
+{ headline: “Active pharmaceutical ingredient shortages drive CMO capacity investment”, summary: “Global API supply chain fragility has triggered a wave of pharmaceutical manufacturing investment in Europe, with €12B committed to greenfield and brownfield API and fill-and-finish capacity in Denmark, Ireland, and Germany. Governments are offering accelerated permitting and tax incentives for pharma manufacturing investment.”, impact: “positive”, tag: “Manufacturing”, relevance: (c) => `${c.name}'s significant manufacturing expansion programme in Denmark and the US is strategically aligned with government incentive programmes — export credit and public financing may be available alongside bank financing.` },
+{ headline: “US Medicare drug price negotiation expands to 20 additional drugs”, summary: “The US government has announced the second tranche of Medicare drug price negotiations under the Inflation Reduction Act, with 20 high-revenue drugs subject to mandatory price reduction from 2027. The list includes treatments in metabolic disease categories, creating headline risk for GLP-1 manufacturers.”, impact: “negative”, tag: “US Pricing”, relevance: (c) => `${c.name} has significant US revenue exposure in metabolic disease — monitoring the IRA negotiation list and building scenario analysis into the financial plan is a priority CFO conversation.` },
+{ headline: “Denmark confirms €8B pharma R&D tax incentive extension through 2032”, summary: “The Danish government has confirmed an extension of its R&D tax credit scheme for pharmaceutical companies through 2032, providing up to 25% tax deduction on qualifying R&D expenditure. The move cements Denmark’s position as a leading European hub for pharmaceutical innovation.”, impact: “positive”, tag: “Denmark Incentives”, relevance: (c) => `${c.name}'s substantial R&D base in Kalundborg and the Copenhagen area benefits directly from extended R&D tax incentives — the favourable regime supports the case for continued domestic R&D investment.` },
+],
+points: (c) => [
+{ topic: “Manufacturing expansion — ECA and green financing”, priority: “high”, point: `${c.name}'s multi-billion euro manufacturing expansion programme across Denmark and the US represents one of the largest pharma capex programmes in Europe. EKF (Danish Export Credit) financing combined with a green manufacturing facility structure (tied to renewable energy use and waste reduction KPIs) offers a highly competitive funding mix — reducing all-in cost while aligning with ${c.name}'s net-zero commitments.`, products: [{ product: “EKF Export Credit Financing”, rationale: “Danish government-backed export credit for Danish manufacturing investment — highly competitive pricing.” }, { product: “Green Manufacturing Facility”, rationale: “Sustainability-linked capex facility tied to energy efficiency and renewable use KPIs across new plants.” }] },
+{ topic: “Capital allocation — buybacks vs. M&A”, priority: “high”, point: `With ${c.leverage} leverage and exceptional cash generation, ${c.name} faces a high-quality capital allocation dilemma. The CFO conversation should address the optimal balance between continued buybacks (which have been substantial), bolt-on M&A in adjacent indications (obesity comorbidities, rare disease), and maintaining a buffer for IRA/EU pricing reform headwinds. Danske's advisory team can model the scenarios and provide market context.`, products: [{ product: “M&A Advisory”, rationale: “Target identification and transaction support for bolt-on acquisitions in obesity comorbidity and rare disease.” }, { product: “Buyback Programme Advisory”, rationale: “Structures and executes ongoing buyback programme with market liquidity optimisation.” }] },
+{ topic: “US IRA pricing risk — financial scenario planning”, priority: “medium”, point: `The IRA Medicare price negotiation expansion creates tail risk for ${c.name}'s US revenue stream from 2027. Running detailed scenario analysis — covering various price reduction levels and volume elasticity assumptions — would give the CFO a clear view of the P&L range and the balance sheet actions required in downside scenarios. Danske's healthcare sector team can provide peer benchmarking on financial responses.`, products: [{ product: “Financial Advisory”, rationale: “Scenario modelling and balance sheet stress testing for IRA pricing scenarios — informs capital structure decisions.” }] },
+{ topic: “EU pricing reform — pre-emptive refinancing”, priority: “medium”, point: `With a positive rating trend and currently strong market conditions, ${c.name} should consider pre-emptively refinancing and extending its core credit facilities ahead of any potential credit impact from EU pricing reform. Locking in favourable pricing and extended tenors (5–7 years) now avoids the risk of refinancing in a potentially less favourable environment post-2027.`, products: [{ product: “Long-Term RCF Renewal”, rationale: “5–7 year facility at current AA- pricing — protects against spread widening if pricing reform creates headwinds.” }] },
+{ topic: “FX hedging — DKK/USD exposure on US revenues”, priority: “low”, point: `${c.name}'s US revenues represent approximately 55% of total revenue but are translated into DKK for reporting. The recent USD weakness against DKK creates a meaningful translation headwind. A systematic DKK/USD forward hedging programme covering 12–18 months of US revenues would provide forecast certainty and reduce the FX drag on reported earnings.`, products: [{ product: “DKK/USD Forward Programme”, rationale: “18-month rolling hedge on US revenue translation — protects DKK earnings guidance from USD weakness.” }] },
+],
+},
+
+“Real Estate & Construction”: {
+news: [
+{ headline: “ECB rate cuts lift European real estate valuations for first time since 2022”, summary: “Following 150bps of ECB rate cuts since mid-2024, commercial real estate cap rates have begun compressing across core European markets, with prime office and logistics assets in Paris and Madrid showing valuation increases of 4–7% in Q1 2026. The repricing marks the first positive valuation cycle since the 2022 rate shock.”, impact: “positive”, tag: “Valuations”, relevance: (c) => `${c.name}'s portfolio of commercial assets in ${c.country} should benefit from cap rate compression, potentially improving LTV ratios and creating refinancing headroom.` },
+{ headline: “French office vacancy rises to 9.2% amid hybrid work entrenchment”, summary: “Paris office vacancy has reached its highest level since 2010, driven by the structural reduction in office demand from hybrid working patterns. Secondary locations are most affected, with prime CBD vacancy remaining low while peripheral office parks see vacancy rates above 15%.”, impact: “negative”, tag: “Office Market”, relevance: (c) => `${c.name}'s office exposure in Southern Europe warrants a portfolio review — distinguishing prime from secondary assets will be critical to refinancing discussions.` },
+{ headline: “EU Green Building Directive mandates energy retrofits by 2030”, summary: “The revised Energy Performance of Buildings Directive (EPBD) requires all commercial buildings in the EU to achieve minimum EPC Class C by 2030, with Class B required by 2033. Analysts estimate retrofit costs of €150–350 per square metre for sub-standard buildings across the continent.”, impact: “negative”, tag: “ESG Retrofit”, relevance: (c) => `${c.name} faces mandatory capex spend on building retrofits across its portfolio — early assessment and green financing solutions would both reduce cost and qualify for preferential financing rates.` },
+{ headline: “Logistics and last-mile assets hit record rents across Iberian Peninsula”, summary: “Logistics real estate rents in Spain and Portugal have risen 18% year-on-year, driven by e-commerce growth and nearshoring activity. Institutional appetite for logistics assets remains high, with prime yields compressing to sub-4.5% in key markets.”, impact: “positive”, tag: “Logistics”, relevance: (c) => `Any logistics or distribution assets in ${c.name}'s portfolio are likely to be valued at historically high levels, presenting a potential disposal opportunity to reduce leverage.` },
+{ headline: “French construction sector faces €2.1B funding gap as bank lending tightens”, summary: “A combination of Basel III capital charge increases and elevated borrower risk perceptions have caused French bank lending to construction and development companies to fall 22% year-on-year. Several mid-sized developers have been forced to pause projects or seek alternative financing sources.”, impact: “negative”, tag: “Credit Tightening”, relevance: (c) => `${c.name}'s ${c.leverage} leverage ratio and negative rating trend means it should proactively engage lenders ahead of any refinancing needs rather than waiting for market conditions to deteriorate further.` },
+],
+points: (c) => [
+{ topic: “LTV covenant headroom — urgent review”, priority: “high”, point: `With ${c.leverage} net leverage — well above the sector average of ~5x for investment-grade European real estate — and a negative rating trend, ${c.name}'s LTV covenants on secured facilities are likely under pressure. The ECB-driven valuation recovery provides a window to refinance or extend maturities from a position of relative strength before any further market softness.`, products: [{ product: “Secured Refinancing Facility”, rationale: “Extends maturity and resets covenants using improved property valuations as collateral.” }] },
+{ topic: “Green retrofit financing — EPBD compliance”, priority: “high”, point: `The EPBD requires minimum EPC Class C across all commercial buildings by 2030. For ${c.name}'s portfolio this represents a multi-year mandatory capex programme estimated at €50–150M depending on portfolio composition. Green financing facilities at preferential rates, tied to EPC improvement milestones, can turn a compliance obligation into a financing opportunity.`, products: [{ product: “Green Capex Facility”, rationale: “Dedicated financing for EPC retrofit programme with margin step-down on certification milestones.” }, { product: “Green Bond”, rationale: “Capital markets route for larger retrofit programmes — diversifies funding base and appeals to ESG investors.” }] },
+{ topic: “Logistics disposal — deleveraging opportunity”, priority: “medium”, point: `With Spanish and Portuguese logistics assets trading at record values and sub-4.5% yields, now represents a historically attractive exit window for any logistics holdings in ${c.name}'s portfolio. Disposal proceeds could reduce net debt materially, helping arrest the negative rating trajectory and potentially avoiding a downgrade to sub-investment grade.`, products: [{ product: “Disposal Advisory”, rationale: “Asset marketing, valuation, and transaction management for logistics portfolio disposal.” }] },
+{ topic: “Interest rate hedging — benefit from falling rates”, priority: “medium”, point: `The ECB cutting cycle creates both an opportunity and a risk for ${c.name}. While falling rates reduce floating-rate facility costs, they also compress valuations on interest rate hedges that may be in-the-money. Reviewing the existing hedge book and recalibrating for the new rate environment should be a priority before the next covenant test date.`, products: [{ product: “Interest Rate Swap Review”, rationale: “Restructures existing hedge book to optimise for current and projected ECB rate path.” }] },
+{ topic: “Alternative capital — debt fund partnership”, priority: “low”, point: `Given tightening bank appetite for French construction lending, ${c.name} may benefit from diversifying its lender base by bringing in a debt fund or insurance company as a senior or mezzanine lender. This reduces reliance on bank facilities, extends average debt maturity, and may provide incremental financing capacity that bank lenders currently cannot offer.`, products: [{ product: “Debt Capital Markets Advisory”, rationale: “Introduces debt fund or private credit investor as alternative financing source alongside bank group.” }] },
+],
+},
+
+“Renewable Energy & Utilities”: {
+news: [
+{ headline: “Offshore wind project cancellations ease as turbine costs fall 22%”, summary: “After a wave of offshore wind project cancellations in 2023–2024 driven by supply chain inflation, the sector is stabilising as Vestas and Siemens Gamesa report turbine component costs falling 22% from peak levels. Several paused projects in the UK, US, and Germany have been reactivated with revised economics.”, impact: “positive”, tag: “Cost Deflation”, relevance: (c) => `${c.name}'s pipeline projects that were under economic pressure benefit directly from falling turbine costs — previously marginal projects may now achieve acceptable returns, improving portfolio IRRs.` },
+{ headline: “UK CfD Allocation Round 7 awards record offshore wind capacity”, summary: “The UK government awarded 4.9GW of offshore wind contracts in CfD Allocation Round 7, with strike prices rising to £82/MWh to attract developers after last year’s failed auction. The result signals a more realistic pricing environment for offshore wind developers in the world’s largest offshore wind market.”, impact: “positive”, tag: “UK Market”, relevance: (c) => `${c.name}'s significant UK offshore portfolio and development pipeline positions it to benefit from improved CfD economics and the renewed government commitment to offshore wind expansion.` },
+{ headline: “US IRA implementation uncertainty clouds offshore wind investments”, summary: “Ongoing Congressional debate over potential IRA modifications has created uncertainty for offshore wind developers with significant US exposure. Several European developers have reduced near-term US capital commitments pending clarification on production tax credit availability beyond 2026.”, impact: “negative”, tag: “US IRA Risk”, relevance: (c) => `${c.name} has taken prior write-downs on US offshore projects — continued IRA uncertainty justifies maintaining a cautious capital allocation stance and redeploying capacity to European markets with more stable policy frameworks.` },
+{ headline: “North Sea hydrogen backbone investment reaches €18B commitment”, summary: “A consortium of North Sea operators, port authorities, and governments has committed €18B to hydrogen pipeline infrastructure connecting offshore platforms to onshore industrial clusters in Denmark, Germany, and the Netherlands. The network is expected to be operational by 2031.”, impact: “positive”, tag: “Green Hydrogen”, relevance: (c) => `${c.name}'s North Sea offshore infrastructure could be leveraged for co-located hydrogen production — the emerging hydrogen pipeline backbone significantly improves the economics of offshore green hydrogen development.` },
+{ headline: “Moody’s places offshore wind sector on negative outlook amid rate sensitivity”, summary: “Moody’s has placed the European offshore wind development sector on negative ratings outlook, citing sensitivity to long-term interest rates, project cost overruns, and supply chain concentration risk. Companies with high leverage ratios and limited contracted revenue visibility are most exposed.”, impact: “negative”, tag: “Rating Pressure”, relevance: (c) => `With ${c.leverage} leverage and a current negative rating trend, ${c.name} should proactively engage its banking group and rating agencies to present a credible deleveraging roadmap and contracted revenue visibility.` },
+],
+points: (c) => [
+{ topic: “Rating stabilisation — deleveraging roadmap”, priority: “high”, point: `Moody's negative outlook on the offshore wind sector combined with ${c.name}'s own ${c.leverage} leverage and negative rating trend creates a credible downgrade risk. A proactive investor relations and lender engagement programme — presenting a multi-year deleveraging path backed by contracted CfD revenues and asset recycling proceeds — is the most effective tool for arresting the negative trajectory. Danske Bank can facilitate the lender coordination.`, products: [{ product: “Rating Advisory”, rationale: “Structured engagement with Moody’s and S&P alongside a 3-year deleveraging roadmap presentation.” }, { product: “Asset Recycling Advisory”, rationale: “Sell-down of minority stakes in operational wind farms to infrastructure funds — releases capital at premium valuations.” }] },
+{ topic: “Asset recycling — operational wind farm sell-downs”, priority: “high”, point: `${c.name}'s operational offshore wind farms are highly sought-after by infrastructure funds and pension capital at cap rates of 5–7%. Selling minority stakes in operational assets (50–49% sell-downs) releases capital at premium valuations while retaining operational control and O&M revenues. Proceeds can fund new development without increasing net debt.`, products: [{ product: “Infrastructure M&A Advisory”, rationale: “Minority stake sell-down process management — targets pension funds and infrastructure investors at premium valuations.” }] },
+{ topic: “Construction finance — pipeline projects”, priority: “medium”, point: `${c.name}'s offshore wind construction pipeline requires significant project finance capacity over the next 3–5 years. A coordinated syndicated construction facility combining ECA support, multilateral bank participation, and commercial bank debt would optimise the cost structure and distribute risk across a broad lender group — reducing dependency on any single bank relationship.`, products: [{ product: “Syndicated Project Finance”, rationale: “Large-ticket construction facilities with ECA/multilateral participation — reduces all-in cost and distributes risk.” }] },
+{ topic: “Interest rate hedging — long-duration project debt”, priority: “medium”, point: `Offshore wind project finance is inherently long-duration (15–20 years), creating significant exposure to interest rate movements during construction and operations. A comprehensive rate hedging strategy — combining interest rate swaps, inflation-linked structures, and CfD revenue matching — would reduce earnings volatility and improve project IRR certainty.`, products: [{ product: “Long-Duration Interest Rate Swaps”, rationale: “Fixes floating-rate project debt for 15–20 years, matching the duration of CfD contracts and eliminating rate risk.” }] },
+{ topic: “Green hydrogen — early-stage financing”, priority: “low”, point: `The €18B North Sea hydrogen backbone commitment materially improves the economics of ${c.name}'s potential offshore hydrogen projects. An early-stage development financing structure — combining equity, grant funding from the EU Innovation Fund, and a committed development credit facility — would allow ${c.name} to advance the most promising hydrogen concepts to FID without premature balance sheet commitment.`, products: [{ product: “Development Finance Facility”, rationale: “Committed facility for early-stage hydrogen project development through to FID — drawdown only on project milestones.” }] },
+],
+},
+
+“Retail & Consumer”: {
+news: [
+{ headline: “Global toy and games market grows 7.4% driven by premium branded products”, summary: “The global toy market reached $145B in 2025, with premium branded and collectible segments growing at twice the market rate. Consumers are trading up to higher-priced, licensed, and educational products, with STEM and sustainability themes commanding the strongest price premiums across all age groups.”, impact: “positive”, tag: “Market Growth”, relevance: (c) => `${c.name}'s premium positioning and educational product strategy is directly aligned with the fastest-growing segment of the global toy market, supporting continued revenue growth and margin resilience.` },
+{ headline: “EU Digital Product Passport regulation mandates supply chain transparency”, summary: “From 2027, all consumer goods companies selling in the EU must implement Digital Product Passports providing full lifecycle and supply chain transparency for each product. Consumer goods brands face significant investment in data infrastructure, supplier onboarding, and QR-code traceability systems.”, impact: “negative”, tag: “Regulation”, relevance: (c) => `${c.name}'s complex global supply chain spanning Asia, Europe, and the Americas will require significant investment in traceability infrastructure to meet the Digital Product Passport mandate by 2027.` },
+{ headline: “ABS plastic alternatives accelerate as sustainability regulation tightens”, summary: “EU single-use plastic regulation and corporate sustainability commitments are driving branded consumer goods companies to accelerate investment in bio-based and recycled plastic alternatives. Early movers are achieving 15–20% material cost premiums but benefiting from differentiated ESG positioning with retail partners.”, impact: “neutral”, tag: “Sustainability”, relevance: (c) => `${c.name}'s commitment to sustainable materials by 2030 creates both a capex requirement and a significant brand differentiation opportunity — green financing to support material transition is highly relevant.` },
+{ headline: “China consumer spending recovery boosts premium toy sales 18% YoY”, summary: “China’s consumer confidence has rebounded strongly in early 2026, with premium international toy brands reporting 18% year-on-year sales growth in Q1. The recovery is driven by resurgent middle-class spending, gifting culture, and the rising popularity of collectible adult-oriented product lines.”, impact: “positive”, tag: “China Recovery”, relevance: (c) => `China is a key growth market for ${c.name} — the consumption recovery strengthens the case for continued market investment and could support a meaningful upward revision to FY2026 revenue guidance.` },
+{ headline: “USD strength creates earnings headwind for European consumer brands”, summary: “The USD has strengthened 4.2% against the DKK and EUR year-to-date in 2026, creating a translation headwind for Danish and European consumer brands that report in local currency but earn significant revenues in USD and Asian currencies. Analyst consensus estimates are being revised downward to reflect the FX drag.”, impact: “negative”, tag: “FX Headwind”, relevance: (c) => `With significant USD-denominated revenues, ${c.name} faces a meaningful FX translation headwind — reviewing the currency hedging programme ahead of the H1 reporting season is timely.` },
+],
+points: (c) => [
+{ topic: “Sustainable materials capex — green financing”, priority: “high”, point: `${c.name}'s 2030 sustainable materials commitment requires sustained capex investment in bio-based plastics R&D, manufacturing process adaptation, and supplier co-investment. A dedicated green financing facility tied to annual sustainable materials percentage milestones would both fund the programme at preferential rates and strengthen the sustainability narrative for rating agencies and ESG investors.`, products: [{ product: “Sustainability-Linked Loan”, rationale: “Margin ratchet tied to annual sustainable materials % — reduces cost as sustainability targets are met.” }, { product: “Green Bond”, rationale: “Capital markets instrument for larger sustainable capex tranches — taps ESG investor base at competitive spreads.” }] },
+{ topic: “China market expansion financing”, priority: “high”, point: `The Chinese consumer recovery creates a window for ${c.name} to accelerate its physical retail expansion in China, where experiential flagship stores are driving brand loyalty and premium sales. Structured trade finance and renminbi-denominated facilities would optimise the cost of funding Chinese operations while reducing cross-border currency and regulatory risk.`, products: [{ product: “RMB Trade Finance Facility”, rationale: “Local currency financing for China operations reduces FX conversion costs and regulatory friction.” }, { product: “Supply Chain Finance — Asia”, rationale: “Extends payment terms with Asian suppliers while providing them early payment certainty — improves working capital.” }] },
+{ topic: “FX hedging — DKK/USD and DKK/CNY exposures”, priority: “medium”, point: `With revenues spread across USD, EUR, CNY, GBP, and JPY but DKK reporting currency, ${c.name} carries meaningful translation risk. A systematic hedging programme covering 18-month forward positions on the top 4 currency pairs would reduce earnings volatility, support more accurate analyst guidance, and avoid the reputational risk of FX-driven earnings misses.`, products: [{ product: “Multi-Currency FX Forward Programme”, rationale: “Rolling 18-month hedges on DKK/USD, DKK/CNY, DKK/GBP — reduces P&L volatility and supports forecast accuracy.” }] },
+{ topic: “Digital Product Passport — compliance financing”, priority: “medium”, point: `The EU Digital Product Passport mandate creates a €50–150M technology investment cycle for ${c.name} across supplier data integration, product labelling, and consumer-facing traceability systems. A dedicated capex facility would allow the programme to be financed efficiently without crowding out core product development investment.`, products: [{ product: “Technology Capex Facility”, rationale: “Ring-fenced financing for Digital Product Passport compliance programme, separate from the general revolver.” }] },
+{ topic: “Dividend and buyback — deploying the strong balance sheet”, priority: “low”, point: `At ${c.leverage} net leverage and an A-rated balance sheet, ${c.name} has exceptional financial flexibility. The CFO conversation should include a frank discussion about optimal capital allocation — whether to accelerate the buyback programme, fund M&A in adjacent categories (games, digital play), or hold more liquidity for supply chain resilience. Danske can support all three paths.`, products: [{ product: “Share Buyback Financing”, rationale: “Structured buyback programme with matched revolver support maintains financial flexibility during execution.” }] },
+],
+},
+
+“Oil, Gas & Energy Transition”: {
+news: [
+{ headline: “Brent crude stabilises at $74/bbl amid OPEC+ production extension”, summary: “OPEC+ has extended its voluntary production cuts of 2.2M bbl/day through end-2026, providing a floor for Brent crude prices that have hovered in the $72–78 range since January. The decision reflects the alliance’s intent to balance the market against softening demand growth from China and accelerating EV penetration.”, impact: “neutral”, tag: “Oil Price”, relevance: (c) => `${c.name}'s upstream cash generation is broadly stable at current price levels, but sustained sub-$80 oil limits extraordinary returns and may accelerate capital reallocation toward the energy transition portfolio.` },
+{ headline: “Norwegian North Sea investment surges on new licence awards”, summary: “The Norwegian Petroleum Directorate has issued 47 new production licences, including several prolific deepwater blocks in the Barents Sea. Combined with favourable tax incentives under Norway’s temporary petroleum tax regime, upstream investment on the Norwegian Continental Shelf is forecast to reach a record NOK 285B in 2026.”, impact: “positive”, tag: “NCS Investment”, relevance: (c) => `${c.name}'s dominant NCS position benefits directly from new licence awards and the high-activity investment environment — strong upstream cash flows support continued energy transition investment.` },
+{ headline: “EU taxonomy tightens transition fuel classification for gas projects”, summary: “The EU Platform on Sustainable Finance has recommended tightening the criteria for classifying natural gas projects as ‘transition’ activities under the EU taxonomy, with stricter methane intensity thresholds and shorter asset life allowances. The change affects how European banks can classify gas-related lending under sustainable finance frameworks.”, impact: “negative”, tag: “EU Taxonomy”, relevance: (c) => `${c.name}'s gas-related balance sheet financing may face reclassification pressure from European lenders — engaging Danske Bank's sustainable finance team on taxonomy-aligned financing structures is advisable.` },
+{ headline: “Offshore wind cost inflation eases as supply chain normalises”, summary: “After two years of severe offshore wind cost inflation, turbine and foundation supply chains are normalising, with component costs falling 15–20% from 2024 peaks. The improvement is enabling European integrated energy companies to advance paused offshore wind projects at improved economics.”, impact: “positive”, tag: “Wind Costs”, relevance: (c) => `${c.name}'s offshore wind development pipeline benefits from improving project economics — a reassessment of paused projects and acceleration of sanctioning activity could strengthen the energy transition narrative.` },
+{ headline: “US LNG exports hit record as European demand remains elevated”, summary: “US LNG exports reached a record 14.2 bcf/day in Q1 2026, with European buyers contracting 68% of available capacity through long-term agreements. The sustained European demand for LNG reflects continued caution around Russian supply dependency, benefiting producers and traders with flexible LNG portfolios.”, impact: “positive”, tag: “LNG Markets”, relevance: (c) => `${c.name}'s flexible LNG portfolio and trading capabilities are well-positioned to capture elevated European LNG pricing — this should be a focus of the revenue outlook discussion with the CFO.` },
+],
+points: (c) => [
+{ topic: “Energy transition financing — green bond programme”, priority: “high”, point: `${c.name}'s energy transition investment programme — targeting €23B in renewables, hydrogen, and CCS through 2030 — is a natural fit for a dedicated green bond programme. A labelled green bond would diversify the funding base, attract ESG investors at competitive spreads, and provide a formal framework for transition capital allocation. Danske Bank, as a Nordic bank with deep ESG expertise, is well-positioned to lead arrange.`, products: [{ product: “Green / Transition Bond”, rationale: “Capital markets funding for energy transition portfolio — ESG investor base, competitive pricing, diversified funding.” }, { product: “Sustainability-Linked RCF”, rationale: “Core revolving credit linked to renewable capacity additions and methane reduction KPIs.” }] },
+{ topic: “NCS capex financing — Norwegian ECA support”, priority: “high”, point: `With record NCS investment levels and Eksfin (Norwegian Export Credit) actively supporting Norwegian Continental Shelf development, ${c.name} has access to highly competitive ECA-backed financing for upstream capital expenditure. A coordinated NCS financing programme combining Eksfin guarantees, Export Finance Norway instruments, and commercial bank participation would optimise the cost of the upstream investment programme.`, products: [{ product: “Eksfin-backed NCS Facility”, rationale: “Norwegian export credit-supported upstream financing at sub-market rates — natural fit for NCS capex.” }] },
+{ topic: “Portfolio optimisation — non-core asset divestments”, priority: “medium”, point: `With oil majors refocusing on core assets and smaller operators seeking to scale, the market for NCS and international upstream asset divestments is active. ${c.name} could monetise mature, low-decline assets at attractive valuations, recycling proceeds into higher-growth transition investments and supporting the deleveraging path.`, products: [{ product: “M&A / Asset Disposal Advisory”, rationale: “Process management for upstream asset divestment — maximises value in active NCS M&A market.” }] },
+{ topic: “Commodity hedging — oil and gas price risk management”, priority: “medium”, point: `At current oil prices, ${c.name}'s free cash flow generation is strong but would be materially impacted by a sustained move below $65/bbl. A structured commodity hedging programme covering 30–40% of near-term production through options collars would protect the dividend and investment programme without capping full upside participation.`, products: [{ product: “Oil Price Collar Programme”, rationale: “Options collars protect $65 downside while retaining upside to $85+ — protects FCF without full hedging cost.” }] },
+{ topic: “Hydrogen financing — CCS and blue hydrogen”, priority: “low”, point: `${c.name}'s Northern Lights CCS project and hydrogen ambitions require patient, long-duration financing that extends beyond traditional corporate credit. Project finance structures combining EU Innovation Fund grants, carbon credit revenues, and bank debt would optimise the capital structure for these novel asset classes.`, products: [{ product: “CCS Project Finance”, rationale: “Non-recourse structure for CCS/hydrogen projects — ring-fences balance sheet from nascent technology risk.” }] },
+],
+},
+
+“Automotive & Industrials”: {
+news: [
+{ headline: “European electric truck sales accelerate on CO2 regulation tightening”, summary: “EU commercial vehicle CO2 standards require a 45% reduction in truck emissions by 2030 versus 2019 baseline, driving a rapid acceleration in electric truck adoption across European fleets. Battery electric truck orders in Europe increased 112% year-on-year in Q1 2026, with major logistics operators committing to full electrification programmes.”, impact: “positive”, tag: “EV Trucks”, relevance: (c) => `${c.name}'s leadership position in electric commercial vehicles and its broad charging infrastructure partnerships position it at the centre of the European fleet electrification wave.` },
+{ headline: “US tariffs on European vehicles create €2.8B annual headwind”, summary: “The 25% US tariff on European-manufactured commercial vehicles, effective March 2026, creates a significant cost headwind for European truck manufacturers with US sales exposure. Companies are evaluating US manufacturing investment to mitigate the long-term impact, though near-term margin pressure is unavoidable.”, impact: “negative”, tag: “US Tariffs”, relevance: (c) => `${c.name}'s US operations and export volume require immediate scenario planning — accelerating US manufacturing investment and pricing adjustments are the primary levers to manage the tariff headwind.` },
+{ headline: “Software-defined vehicle platforms transform truck R&D investment profiles”, summary: “The transition to software-defined vehicles is reshaping R&D investment across the commercial vehicle industry, with leading manufacturers allocating 30–40% of R&D budgets to software, connectivity, and autonomous driving capabilities. Partnerships with technology companies and software-first startups are becoming strategically critical.”, impact: “neutral”, tag: “Software”, relevance: (c) => `${c.name}'s digital and autonomous investments are reshaping its R&D profile — financing structures that distinguish between hardware capex and software investment could optimise the capital structure.` },
+{ headline: “Battery supply chain investments create financing opportunity”, summary: “European commercial vehicle manufacturers are making significant investments in battery cell supply chains, with gigafactory partnerships and long-term supply agreements totalling €8B announced in 2025–2026. Securing battery supply at competitive prices is increasingly a competitive differentiator.”, impact: “neutral”, tag: “Battery Supply”, relevance: (c) => `${c.name}'s battery supply chain investment programme requires patient, long-duration financing — green financing structures tied to lifecycle carbon intensity of battery production are emerging as the preferred instrument.` },
+{ headline: “Infrastructure spending boom boosts construction equipment demand”, summary: “Record public infrastructure spending across Europe and the US is driving strong demand for construction equipment, mining vehicles, and specialty commercial vehicles. Manufacturers with exposure to public infrastructure end-markets are reporting order book visibility extending to 18–24 months in certain segments.”, impact: “positive”, tag: “Infrastructure”, relevance: (c) => `${c.name}'s Volvo CE construction equipment division benefits directly from infrastructure investment tailwinds — this provides a demand floor even as on-highway trucking cycles moderate.` },
+],
+points: (c) => [
+{ topic: “EV transition financing — green bond / SLL”, priority: “high”, point: `${c.name}'s electrification investment programme across trucks, buses, and construction equipment is one of the largest in European industry. A formal green financing framework — combining a sustainability-linked revolving credit and a green bond programme — would lower the cost of capital for EV investments, attract dedicated ESG capital, and provide a structured narrative for rating agencies on the transition pathway.`, products: [{ product: “Green Bond Programme”, rationale: “Labelled bonds for EV and charging infrastructure investment — competitive ESG investor pricing.” }, { product: “Sustainability-Linked RCF”, rationale: “Core facility linked to electric vehicle share of sales and Scope 3 emissions intensity.” }] },
+{ topic: “US manufacturing investment — tariff mitigation”, priority: “high”, point: `The 25% US vehicle tariff creates a structural case for expanded US manufacturing. ${c.name}'s existing US footprint in Greensboro, NC could be scaled — a dedicated US capex facility, potentially with US Export-Import Bank support, would finance local production expansion while the corporate balance sheet remains protected. The long-term cost saving vs paying tariffs justifies the investment within 3–4 years.`, products: [{ product: “US Capex Facility”, rationale: “Dedicated facility for US manufacturing expansion — payback within 4 years vs current tariff burden.” }] },
+{ topic: “Financial services — truck and equipment financing”, priority: “medium”, point: `${c.name}'s financial services arm (Volvo Financial Services) is a significant earnings contributor and balance sheet item. A structured warehouse facility for VFS receivables, combined with ABS issuance for lease and loan portfolios, would optimise the cost of funding for the captive finance business and release capital for reinvestment in the core manufacturing business.`, products: [{ product: “ABS / Securitisation”, rationale: “Packages VFS lease and loan receivables into capital markets instruments — reduces funding cost materially.” }] },
+{ topic: “Battery supply chain — long-term financing”, priority: “medium”, point: `Securing competitive battery supply for the EV transition requires long-term supply agreements and co-investment in cell manufacturing. A dedicated project finance or green loan structure — tied to lifecycle carbon intensity of battery production — would fund ${c.name}'s battery investments at preferential rates while qualifying for EU taxonomy alignment.`, products: [{ product: “Green Capex / Project Finance”, rationale: “Funds battery supply chain investments with taxonomy-aligned green financing at preferential rates.” }] },
+{ topic: “FX hedging — multi-currency commercial vehicle revenues”, priority: “low”, point: `With manufacturing in Sweden, Belgium, and France and revenues across 190 markets in USD, EUR, BRL, SEK, and emerging market currencies, ${c.name} carries complex FX risk. An annual FX programme review — focusing on SEK/EUR and USD/SEK hedging — would reduce translation volatility and protect the Swedish krona-denominated cost base.`, products: [{ product: “SEK/EUR Forward Programme”, rationale: “Systematic hedge on SEK cost base vs EUR revenues — reduces manufacturing cost FX volatility.” }] },
+],
+},
+
+“Telecommunications”: {
+news: [
+{ headline: “5G standalone rollout accelerates enterprise revenues across Nordics”, summary: “Nordic telecom operators are progressing 5G standalone network deployments ahead of schedule, enabling new enterprise services in private networks, IoT, and low-latency applications. Enterprise 5G revenues in the Nordic region grew 42% year-on-year in 2025, now representing 18% of total mobile revenues for leading operators.”, impact: “positive”, tag: “5G Enterprise”, relevance: (c) => `${c.name}'s 5G standalone rollout and enterprise service portfolio are aligned with the fastest-growing revenue segment in Nordic telecoms — accelerating enterprise customer acquisition is the key value driver.` },
+{ headline: “EU Connectivity Infrastructure Act mandates rural broadband coverage by 2030”, summary: “The EU Connectivity Infrastructure Act requires all member states to achieve gigabit broadband coverage for 100% of populated areas by 2030, with significant public co-funding available for rural and underserved markets. National regulators are fast-tracking infrastructure sharing agreements to accelerate rollout.”, impact: “neutral”, tag: “Regulation”, relevance: (c) => `EU broadband mandates require ongoing fibre and network investment from ${c.name} — green and socially-linked financing tied to coverage expansion KPIs could attract public funding at reduced cost.` },
+{ headline: “AI-driven network optimisation cuts operating costs 12% for early adopters”, summary: “Telecom operators deploying AI-powered network management platforms are reporting 10–15% reductions in operating costs through automated fault detection, traffic optimisation, and predictive maintenance. The technology is also enabling more precise network capacity planning, reducing both capex waste and service quality incidents.”, impact: “positive”, tag: “AI / OpEx”, relevance: (c) => `${c.name}'s AI network optimisation investment is directly supportive of EBITDA margin expansion — the business case for accelerated deployment is strong given the 12%+ OpEx reduction trajectory.` },
+{ headline: “Spectrum auction results increase sector capex requirements by €4B”, summary: “Recent spectrum auctions across Norway, Sweden, and Denmark have resulted in combined licence payments of €4.2B for Nordic operators, with mandatory coverage and quality obligations attached to the licences. The capex commitment extends the peak investment cycle for the sector by an estimated 18–24 months.”, impact: “negative”, tag: “Spectrum Capex”, relevance: (c) => `${c.name}'s spectrum auction commitments add to the near-term capex burden — a review of the financing structure for spectrum obligations, potentially including deferred payment arrangements, is warranted.` },
+{ headline: “Telecom consolidation wave intensifies as regulators ease merger review criteria”, summary: “European telecom regulators have adopted a more permissive approach to in-market consolidation, with the EU Commission approving two major national mergers in 2025. The shift in regulatory stance is accelerating M&A discussions across the sector, with scale benefits in 5G infrastructure driving consolidation logic.”, impact: “positive”, tag: “M&A Wave”, relevance: (c) => `The more permissive regulatory environment creates M&A opportunities for ${c.name} in its operating markets — Danske Bank's M&A advisory capability is relevant for both offensive and defensive positioning.` },
+],
+points: (c) => [
+{ topic: “5G network financing — infrastructure bonds”, priority: “high”, point: `${c.name}'s 5G standalone rollout and fibre expansion represent a multi-year capital programme with predictable, contracted cashflows from enterprise customers. Infrastructure-style bond financing — either at the network subsidiary level or as project bonds backed by contracted revenues — would diversify the funding base and attract long-duration infrastructure investors at competitive spreads.`, products: [{ product: “Infrastructure / Network Bond”, rationale: “Long-duration bond financing for 5G and fibre assets — matches asset life with investor appetite for stable cashflows.” }, { product: “Sustainability-Linked Bond”, rationale: “Linked to network energy efficiency and digital inclusion KPIs — premium ESG investor demand in Nordics.” }] },
+{ topic: “Spectrum financing — deferred payment structures”, priority: “high”, point: `${c.name}'s spectrum licence obligations represent a large lump-sum commitment that strains near-term free cash flow. Structured spectrum financing — either through a dedicated facility with deferred principal or through a sale-leaseback of spectrum rights — would smooth the cash flow impact while preserving balance sheet flexibility for strategic M&A or buybacks.`, products: [{ product: “Spectrum Financing Facility”, rationale: “Dedicated facility matched to spectrum licence payment schedule — removes lump-sum FCF pressure.” }] },
+{ topic: “M&A — in-market consolidation”, priority: “medium”, point: `The regulatory green light for European telecom consolidation creates a strategic window for ${c.name} to evaluate in-market M&A across its Nordic and Asian markets. Scale benefits in 5G infrastructure sharing are compelling, and financing markets are supportive. Danske's M&A and leveraged finance teams can provide origination, valuation, and financing support from initial screening to execution.`, products: [{ product: “M&A Advisory”, rationale: “End-to-end M&A support from target screening to financing structuring and execution.” }, { product: “Acquisition Bridge Facility”, rationale: “Committed bridge financing allows rapid deal execution ahead of longer-term capital markets funding.” }] },
+{ topic: “Tower monetisation — infrastructure carve-out”, priority: “medium”, point: `Tower and passive infrastructure carve-outs remain a highly value-accretive tool for European telecoms, with tower company EV/EBITDA multiples of 20–25x vs. the telco sector at 6–8x. A partial or full tower sale-leaseback would unlock significant embedded value for ${c.name}'s shareholders while preserving full network access rights.`, products: [{ product: “Tower Carve-out Advisory”, rationale: “Monetises embedded tower value at premium multiples — releases capital for 5G and shareholder returns.” }] },
+{ topic: “Interest rate hedging — long-duration debt”, priority: “low”, point: `${c.name}'s ${c.leverage} leverage and long-duration debt profile create sensitivity to interest rate movements. With ECB rate cuts expected through 2026, a review of the existing interest rate hedge book — and potential for partial unwind of existing pay-fixed swaps — could release mark-to-market gains and reduce the all-in cost of debt.`, products: [{ product: “Interest Rate Swap Restructuring”, rationale: “Optimises existing hedge book for current and projected ECB rate path — potential for cost reduction.” }] },
+],
+},
+
+“Technology & Networks”: {
+news: [
+{ headline: “5G private network demand surges — Nokia wins €2.4B in enterprise contracts”, summary: “Enterprise demand for private 5G networks has accelerated dramatically, driven by manufacturing automation, smart port deployments, and mine digitalisation. Nokia’s enterprise network segment grew 28% in 2025, with a particularly strong pipeline in industrial IoT and mission-critical communications applications.”, impact: “positive”, tag: “Enterprise 5G”, relevance: (c) => `${c.name}'s enterprise private network momentum represents a structural shift in revenue mix toward higher-margin, sticky software and services — a trend that supports the positive rating trajectory.` },
+{ headline: “US-China tech decoupling accelerates network equipment market bifurcation”, summary: “The US Commerce Department’s expanded restrictions on Chinese telecom equipment have created a de facto bifurcated global market, with Western operators locked out of Huawei/ZTE equipment and many emerging market operators facing US funding restrictions for non-Western vendors. The resulting market segmentation benefits Western equipment vendors.”, impact: “positive”, tag: “Geopolitics”, relevance: (c) => `${c.name} is a direct beneficiary of the Western telecom equipment market consolidation — the secular tailwind from Huawei displacement is supporting above-market revenue growth in Europe, North America, and Tier-1 Asia.` },
+{ headline: “AI ran on network edge creates hardware upgrade cycle”, summary: “The rollout of AI inference capabilities at the network edge is driving a significant hardware upgrade cycle for telecom operators, requiring new silicon, power management, and connectivity infrastructure. Equipment vendors with strong AI-ready product portfolios are seeing elevated order flow from hyperscalers and tier-1 carriers.”, impact: “positive”, tag: “AI Edge”, relevance: (c) => `${c.name}'s Bell Labs-derived AI networking research and its recent AI-RAN product launches position it to capture the AI edge upgrade cycle — a material incremental revenue opportunity.` },
+{ headline: “Patent licensing revenue at risk as Nokia faces key expiration cliff”, summary: “A material tranche of Nokia’s foundational wireless technology patents is approaching expiration between 2027–2029, creating uncertainty around the sustained level of patent licensing revenues which contribute approximately €1.5–2B annually to EBIT. Renewal negotiations with major licensees are in progress.”, impact: “negative”, tag: “IP Risk”, relevance: (c) => `${c.name}'s patent licensing renewal cycle through 2027–2029 is a key financial risk — proactive engagement on the capital structure implications and liquidity planning ahead of potential licensing revenue step-down is a priority banker conversation.` },
+{ headline: “Nordic government contracts boost network security infrastructure spending”, summary: “Nordic governments and NATO allies have committed to significant investment in cyber-resilient network infrastructure, with Finland and Norway allocating €4.8B combined to 5G security upgrades, critical infrastructure protection, and secure government communications networks.”, impact: “positive”, tag: “Security Infra”, relevance: (c) => `${c.name}'s trusted vendor status and security product portfolio position it well for Nordic government network security contracts — a €500M+ contract pipeline identified for 2026–27.` },
+],
+points: (c) => [
+{ topic: “Patent cliff — balance sheet preparation”, priority: “high”, point: `The 2027–2029 patent expiration cycle creates a potential €1–1.5B annual EBIT headwind if licence renewals are not concluded at comparable rates. ${c.name} should build a financial buffer now — either through enhanced revolving credit headroom or a pre-emptive bond issuance — to ensure balance sheet resilience during the negotiation period and any resulting revenue step-down.`, products: [{ product: “RCF Upsizing”, rationale: “Increases liquidity headroom to cover potential 12–18 month patent licensing revenue gap.” }, { product: “Investment Grade Bond”, rationale: “Pre-emptive bond issuance at current BBB pricing before any patent cliff impact on spreads.” }] },
+{ topic: “R&D financing — Bell Labs investment”, priority: “high”, point: `${c.name}'s Bell Labs R&D programme is the foundation of its long-term competitive position and patent portfolio renewal. A dedicated R&D financing facility — potentially structured with government grant co-funding from Finnish and EU innovation programmes — would allow R&D investment to be sustained even during a potential near-term revenue headwind from the patent cliff.`, products: [{ product: “R&D Credit Facility”, rationale: “Committed facility for Bell Labs investment, structured to draw down against qualifying R&D milestones.” }, { product: “EU Horizon Grant Advisory”, rationale: “Support in accessing €500M+ EU Horizon Europe R&D grants for 6G and AI networking research.” }] },
+{ topic: “Enterprise segment growth — working capital finance”, priority: “medium”, point: `${c.name}'s rapidly growing enterprise private network business involves long project delivery cycles with significant upfront costs. A supply chain finance programme and project-level working capital facility would allow the enterprise segment to scale without straining the central balance sheet.`, products: [{ product: “Project Working Capital Facility”, rationale: “Funds enterprise network deployment cycles — drawdown against project milestones, repaid on customer acceptance.” }] },
+{ topic: “M&A — software and services bolt-ons”, priority: “medium”, point: `Nokia's strategic pivot from hardware toward software and services suggests an ongoing bolt-on M&A appetite in areas like network management software, security analytics, and IoT platforms. Danske Bank's Nordic technology M&A team can provide sector-specific origination and financing support for acquisitions in the €100M–€1B range.`, products: [{ product: “M&A Advisory — Tech”, rationale: “Nordic and European software/services target origination with specific expertise in network technology.” }] },
+{ topic: “FX hedging — EUR/USD and EUR/JPY”, priority: “low”, point: `With revenues in USD (Americas), EUR (Europe), JPY (Japan), and INR (India) against an EUR-dominant cost base, ${c.name} carries meaningful multi-currency translation risk. A systematic FX programme covering the top 4 revenue currencies with 12-month forward positions would reduce the earnings volatility that has historically complicated investor guidance.`, products: [{ product: “Multi-Currency FX Forwards”, rationale: “Systematic hedge programme on USD, JPY, INR reduces translation risk and improves earnings predictability.” }] },
+],
+},
+};
+
+function getContentForClient(client) {
+const base = SECTOR_CONTENT[client.sector];
+if (!base) return { news: [], points: [] };
+return {
+news: base.news.map(n => ({ …n, relevance: n.relevance(client) })),
+points: base.points(client).map(p => ({
+…p,
+product_suggestions: p.products,
+})),
+};
+}
+
+// ─── Product & Earnings Data Generator ───────────────────────────────────────
+
+// Generate 24 months of labels (May 2024 → Apr 2026)
+const MONTHS = (() => {
+const labels = [];
+const d = new Date(2024, 4, 1); // May 2024
+for (let i = 0; i < 24; i++) {
+labels.push(`${d.toLocaleString("default", { month: "short" })} ${d.getFullYear().toString().slice(2)}`);
+d.setMonth(d.getMonth() + 1);
+}
+return labels;
+})();
+
+// Seeded pseudo-random for reproducible data per client
+function seeded(seed) {
+let s = seed;
+return () => { s = (s * 16807 + 0) % 2147483647; return (s - 1) / 2147483646; };
+}
+
+function genSeries(rand, base, volatility, trend = 0) {
+let val = base;
+return Array.from({ length: 24 }, (_, i) => {
+val = val + (rand() - 0.5) * volatility + trend;
+return Math.max(0, Math.round(val * 10) / 10);
+});
+}
+
+function getProductData(client) {
+const r = seeded(client.id * 7919);
+
+// Credit lines
+const rcfLimit = Math.round(client.revenueRaw * 0.22);
+const rcfDrawn = genSeries(r, rcfLimit * 0.6, rcfLimit * 0.12, 0.3);
+const tlA = Math.round(client.revenueRaw * 0.12);
+const tlADrawn = genSeries(r, tlA, tlA * 0.02, -0.4); // amortising
+const tlB = Math.round(client.revenueRaw * 0.06);
+const tlBDrawn = genSeries(r, tlB * 0.9, tlB * 0.04, -0.5);
+
+// Payment account monthly flows (€M)
+const baseFlow = client.revenueRaw / 12;
+const inflows  = genSeries(r, baseFlow, baseFlow * 0.14, 0.05);
+const outflows = genSeries(r, baseFlow * 0.96, baseFlow * 0.13, 0.04);
+const balance  = inflows.map((v, i) => Math.round((v - outflows[i]) * 10) / 10);
+
+// FX volumes (€M notional)
+const fxMonthly = genSeries(r, client.revenueRaw * 0.028, client.revenueRaw * 0.008, 0.05);
+
+// Trade finance (€M outstanding)
+const tfOutstanding = genSeries(r, client.revenueRaw * 0.04, client.revenueRaw * 0.01, 0.02);
+
+// Money market deposits (€M)
+const mmDeposit = genSeries(r, client.revenueRaw * 0.018, client.revenueRaw * 0.006, 0.01);
+
+// Fixed income holdings (€M notional)
+const fiHolding = genSeries(r, client.revenueRaw * 0.035, client.revenueRaw * 0.005, 0);
+
+return {
+creditLines: [
+{ id: “RCF-01”, label: “Revolving Credit Facility”, limit: rcfLimit, currency: “EUR”, rate: “EURIBOR+185bps”, maturity: “Mar 2027”, collateral: “Receivables pledge”, drawn: rcfDrawn, color: DB.navy },
+{ id: “TL-A”,   label: “Term Loan A”,               limit: tlA,      currency: “EUR”, rate: “Fixed 4.95%”,    maturity: “Sep 2028”, collateral: “Real estate lien”,  drawn: tlADrawn, color: DB.teal },
+{ id: “TL-B”,   label: “Term Loan B”,               limit: tlB,      currency: “USD”, rate: “SOFR+210bps”,   maturity: “Jun 2026”, collateral: “Equipment pledge”,  drawn: tlBDrawn, color: DB.warning },
+],
+paymentAccount: { inflows, outflows, balance },
+fx:            { monthly: fxMonthly, pairs: [“EUR/USD”, “EUR/GBP”, “EUR/CHF”] },
+tradeFinance:  { outstanding: tfOutstanding, instruments: [“Letters of Credit”, “Bank Guarantees”, “Documentary Collections”] },
+moneyMarket:   { deposits: mmDeposit, avgRate: (2.1 + r() * 0.6).toFixed(2) },
+fixedIncome:   { holdings: fiHolding, avgYield: (3.8 + r() * 0.8).toFixed(2) },
+};
+}
+
+function getEarningsData(client) {
+const r = seeded(client.id * 3571);
+const scale = client.revenueRaw / 340; // scale relative to base client
+
+// Monthly earnings streams (€K)
+const interestCredit  = genSeries(r, 380 * scale, 40 * scale, 0.8);
+const interestDeposit = genSeries(r, 45 * scale,  8 * scale,  0.1);
+const feeArrangement  = Array.from({ length: 24 }, (_, i) => (i % 12 === 0 ? Math.round((180 + r() * 60) * scale) : 0));
+const feeCommitment   = genSeries(r, 28 * scale,  5 * scale,  0.1);
+const feeTransaction  = genSeries(r, 32 * scale,  6 * scale,  0.3);
+const fxRevenue       = genSeries(r, 18 * scale,  4 * scale,  0.2);
+const tradeRevenue    = genSeries(r, 22 * scale,  5 * scale,  0.2);
+const mmRevenue       = genSeries(r, 12 * scale,  3 * scale,  0.1);
+
+const total = interestCredit.map((v, i) =>
+Math.round((v + interestDeposit[i] + feeArrangement[i] + feeCommitment[i] +
+feeTransaction[i] + fxRevenue[i] + tradeRevenue[i] + mmRevenue[i]) * 10) / 10
+);
+
+const ytd = total.slice(20).reduce((a, b) => a + b, 0); // last 4 months (Jan-Apr 2026)
+const fy2025 = total.slice(8, 20).reduce((a, b) => a + b, 0); // 12 months 2025
+const fy2024 = total.slice(0, 8).reduce((a, b) => a + b, 0); // 8 months May-Dec 2024
+
+return {
+streams: { interestCredit, interestDeposit, feeArrangement, feeCommitment, feeTransaction, fxRevenue, tradeRevenue, mmRevenue },
+total, ytd: Math.round(ytd), fy2025: Math.round(fy2025), fy2024: Math.round(fy2024),
+breakdown: [
+{ label: “Interest — Credit”,      values: interestCredit,  color: DB.navy,    ytd: Math.round(interestCredit.slice(20).reduce((a,b)=>a+b,0)) },
+{ label: “Interest — Deposits”,    values: interestDeposit, color: DB.teal,    ytd: Math.round(interestDeposit.slice(20).reduce((a,b)=>a+b,0)) },
+{ label: “Arrangement Fees”,       values: feeArrangement,  color: “#5B6EAE”,  ytd: Math.round(feeArrangement.slice(20).reduce((a,b)=>a+b,0)) },
+{ label: “Commitment Fees”,        values: feeCommitment,   color: “#7B9EC0”,  ytd: Math.round(feeCommitment.slice(20).reduce((a,b)=>a+b,0)) },
+{ label: “Transaction Fees”,       values: feeTransaction,  color: DB.success, ytd: Math.round(feeTransaction.slice(20).reduce((a,b)=>a+b,0)) },
+{ label: “FX Revenue”,             values: fxRevenue,       color: DB.warning, ytd: Math.round(fxRevenue.slice(20).reduce((a,b)=>a+b,0)) },
+{ label: “Trade Finance Revenue”,  values: tradeRevenue,    color: “#9B59B6”,  ytd: Math.round(tradeRevenue.slice(20).reduce((a,b)=>a+b,0)) },
+{ label: “Money Market Revenue”,   values: mmRevenue,       color: “#16A085”,  ytd: Math.round(mmRevenue.slice(20).reduce((a,b)=>a+b,0)) },
+],
+};
+}
+
+// ─── Engagement Data Generator ───────────────────────────────────────────────
+
+const DB_BANKERS = [“Lars Petersen”, “Mette Andersen”, “Thomas Brandt”, “Søren Holm”, “Camilla Vestergaard”];
+const CLIENT_CONTACTS = {
+1: [{ name: “Patrick Jany”, role: “CFO” }, { name: “Henriette Hallberg Thygesen”, role: “CEO Fleet & Strategic Brands” }, { name: “Søren Toft”, role: “Group Treasurer” }],
+2: [{ name: “Karsten Munk Knudsen”, role: “CFO” }, { name: “Lars Fruergaard Jørgensen”, role: “CEO” }, { name: “Anne Kaaber”, role: “VP Treasury” }],
+3: [{ name: “Rasmus Krejberg”, role: “CFO” }, { name: “Mads Nipper”, role: “CEO” }, { name: “Thomas Brostrøm”, role: “Head of Treasury” }],
+4: [{ name: “Lone Møller Olsen”, role: “CFO” }, { name: “Kim Fausing”, role: “President & CEO” }, { name: “Niels Christiansen”, role: “Group Treasurer” }],
+5: [{ name: “Casper Brændgaard Rasmussen”, role: “CFO” }, { name: “Niels B. Christiansen”, role: “CEO” }, { name: “Bali Padda”, role: “Chief Operations Officer” }],
+6: [{ name: “Torgrim Reitan”, role: “CFO” }, { name: “Anders Opedal”, role: “CEO” }, { name: “Hilde Nafstad”, role: “Head of Treasury” }],
+7: [{ name: “Juvencio Maeztu”, role: “CFO” }, { name: “Jesper Brodin”, role: “CEO Ingka Group” }, { name: “Erik Hallberg”, role: “Group Treasurer” }],
+8: [{ name: “Tina Hellström”, role: “CFO” }, { name: “Martin Lundstedt”, role: “President & CEO” }, { name: “Kina Wileke”, role: “Head of Treasury” }],
+9: [{ name: “Kasper Sundsbo-Lie”, role: “CFO” }, { name: “Sigve Brekke”, role: “President & CEO” }, { name: “Marianne Moe”, role: “Group Treasurer” }],
+10: [{ name: “Marco Wiren”, role: “CFO” }, { name: “Pekka Lundmark”, role: “President & CEO” }, { name: “Laura Parikka”, role: “Head of Treasury” }],
+11: [{ name: “Adam Karlsson”, role: “CFO” }, { name: “Daniel Ervér”, role: “CEO” }, { name: “Anna Berg”, role: “Group Treasurer” }],
+};
+
+const ENGAGEMENT_TEMPLATES = [
+{
+type: “Annual Review Meeting”,
+medium: “Dinner”,
+mediumIcon: “🍽️”,
+summaryFn: (c, banker) => `${banker} hosted ${c.cfo} and treasury team for annual relationship review dinner. Discussed full-year performance, ${c.name}'s strategic priorities for the coming 12 months, and Danske Bank's product roadmap. ${c.cfo} flagged interest in refinancing the existing revolving credit facility ahead of maturity and exploring sustainability-linked loan structures. Tone was constructive; client expressed satisfaction with Danske's service levels. Agreement to schedule working-level follow-up on RCF terms within 6 weeks.`,
+actions: [“Prepare RCF refinancing term sheet”, “Send ESG/SLL framework overview”, “Schedule treasury working group call”],
+daysAgo: 18,
+},
+{
+type: “Quarterly Treasury Call”,
+medium: “Video Call”,
+mediumIcon: “💻”,
+summaryFn: (c, banker) => `Quarterly check-in with ${c.cfo} and Treasurer. Reviewed current utilisation of credit facilities (RCF at current draw level), cash flow outlook for Q2, and FX hedging position. ${c.cfo} noted upcoming supplier payments in USD and enquired about competitive FX forward pricing. Banker shared updated rate environment analysis. Discussion also touched on the upcoming TL-B maturity — client is weighing EUR refinancing vs extension. No immediate decision but asked for indicative terms.`,
+actions: [“Send indicative FX forward rates”, “Prepare EUR TL-B refinancing indicatives”, “Follow up on Q2 cash flow forecast”],
+daysAgo: 47,
+},
+{
+type: “Product Presentation”,
+medium: “In-Person”,
+mediumIcon: “🏢”,
+summaryFn: (c, banker) => `Banker presented Danske Bank's trade finance and supply chain finance propositions to ${c.name}'s finance team including ${c.cfo} and Head of Finance. Demonstrated end-to-end digital platform capabilities. Client showed strong interest in supply chain finance programme given current supplier base pressures. ${c.cfo} confirmed they are evaluating 2–3 banks for a potential SCF mandate — decision expected within one quarter. Competitive situation includes incumbent bank and one challenger.`,
+actions: [“Submit formal SCF proposal by end of month”, “Arrange platform demo with technology team”, “Obtain supplier list for onboarding assessment”],
+daysAgo: 72,
+},
+{
+type: “Credit Review Discussion”,
+medium: “Phone”,
+mediumIcon: “📞”,
+summaryFn: (c, banker) => `Brief call initiated by ${c.cfo} ahead of upcoming covenant test. ${c.cfo} flagged that EBITDA for the period may be marginally below original budget due to one-off restructuring charges. Requested guidance on covenant headroom and whether a proactive waiver discussion would be appropriate. Banker confirmed Danske's supportive stance and advised initiating formal covenant compliance review. Credit team to be looped in. Client appreciated early communication and proactive engagement.`,
+actions: [“Loop in credit team for covenant review”, “Draft waiver request letter template”, “Confirm next covenant test date and reporting deadline”],
+daysAgo: 103,
+},
+{
+type: “Sector Briefing”,
+medium: “Breakfast Meeting”,
+mediumIcon: “☕”,
+summaryFn: (c, banker) => `${banker} and Danske Bank sector specialist hosted breakfast briefing for ${c.cfo} and Treasurer on current trends in the ${c.sector} sector. Covered EU regulatory developments, rate environment outlook, peer financing activity, and M&A landscape. ${c.cfo} particularly engaged on interest rate hedging strategies given current EURIBOR path. Follow-on discussion on potential interest rate cap structure. ${c.name} confirmed they have no current hedge in place beyond floating rate exposure — material opportunity identified.`,
+actions: [“Prepare interest rate cap indicative pricing”, “Share sector M&A transaction analysis”, “Invite CFO to Danske Bank annual corporate banking forum”],
+daysAgo: 145,
+},
+{
+type: “Onboarding / KYC Review”,
+medium: “Video Call”,
+mediumIcon: “💻”,
+summaryFn: (c, banker) => `Annual KYC and compliance refresh meeting with ${c.name}'s legal and finance team. Reviewed updated beneficial ownership structure, AML documentation, and group corporate structure following recent subsidiary changes. ${c.cfo} confirmed no material changes to ownership. Documentation pack submitted to compliance. Meeting also used as opportunity to discuss Danske's digital onboarding improvements and upcoming regulatory changes affecting corporate treasury operations in ${c.country}.`,
+actions: [“Complete KYC documentation upload”, “Send updated group structure confirmation”, “Flag upcoming DORA compliance requirements to client”],
+daysAgo: 198,
+},
+];
+
+const FUTURE_MEETINGS_TEMPLATES = [
+{ type: “CFO Quarterly Review”, medium: “Video Call”, mediumIcon: “💻”, daysAhead: 14, note: “Q1 2026 financials review and H2 outlook discussion. Agenda to include RCF utilisation review and FX hedging update.” },
+{ type: “Annual General Meeting Prep”, medium: “In-Person”, mediumIcon: “🏢”, daysAhead: 32, note: “Pre-AGM briefing with CFO and IR team. Discuss debt capital markets positioning and investor messaging around leverage trajectory.” },
+{ type: “Working Group — SCF Platform Demo”, medium: “In-Person”, mediumIcon: “🏢”, daysAhead: 9, note: “Technology and treasury teams to join. Hands-on walkthrough of Danske’s supply chain finance portal. IT security questionnaire to be shared beforehand.” },
+{ type: “Interest Rate Hedging Review”, medium: “Phone”, mediumIcon: “📞”, daysAhead: 5, note: “Follow-up from sector briefing. Present cap structure indicatives and EURIBOR scenarios. Keep to 30 minutes.” },
+{ type: “Danske Bank Corporate Forum”, medium: “Conference”, mediumIcon: “🎤”, daysAhead: 48, note: “Annual flagship client event in Copenhagen. CFO confirmed attendance. Keynote on European corporate financing trends. Networking dinner to follow.” },
+];
+
+function getEngagementData(client) {
+const r = seeded(client.id * 5003);
+const contacts = CLIENT_CONTACTS[client.id] || CLIENT_CONTACTS[1];
+const banker = client.rm;
+const secondBanker = DB_BANKERS.find(b => b !== banker) || DB_BANKERS[1];
+
+// Pick 4–5 past engagements, shuffle order slightly per client
+const pastCount = 4 + (client.id % 2);
+const templates = […ENGAGEMENT_TEMPLATES].sort(() => r() - 0.5).slice(0, pastCount);
+templates.sort((a, b) => a.daysAgo - b.daysAgo);
+
+const today = new Date(2026, 3, 10); // April 10 2026
+const fmtDate = (d) => d.toLocaleDateString(“en-GB”, { day: “numeric”, month: “short”, year: “numeric” });
+
+const past = templates.map((t, i) => {
+const date = new Date(today);
+date.setDate(date.getDate() - t.daysAgo - Math.round(r() * 8));
+const dbAttendees = i % 3 === 0 ? [banker, secondBanker] : [banker];
+const clientAttendees = i % 2 === 0 ? [contacts[0], contacts[1]] : [contacts[0]];
+return {
+…t,
+date: fmtDate(date),
+dateRaw: new Date(date),
+dbAttendees,
+clientAttendees,
+summary: t.summaryFn(client, banker),
+id: i,
+};
+});
+
+const futureCount = 2 + (client.id % 3);
+const futurePicked = […FUTURE_MEETINGS_TEMPLATES].sort(() => r() - 0.5).slice(0, futureCount);
+futurePicked.sort((a, b) => a.daysAhead - b.daysAhead);
+
+const future = futurePicked.map((t, i) => {
+const date = new Date(today);
+date.setDate(date.getDate() + t.daysAhead);
+return {
+…t,
+date: fmtDate(date),
+dbAttendees: i % 2 === 0 ? [banker] : [banker, secondBanker],
+clientAttendees: [contacts[0]],
+id: i,
+};
+});
+
+// Collect all outstanding actions across past meetings
+const allActions = past.flatMap((p, pi) =>
+p.actions.map((a, ai) => ({
+text: a,
+from: p.type,
+date: p.date,
+done: (pi * 3 + ai) % 4 === 0, // ~25% completed
+owner: pi % 2 === 0 ? banker : “Client”,
+}))
+);
+
+return { past, future, allActions };
+}
+
+// Danske “progress bar” decorative element
+function ProgressBar({ color = DB.navy, width = “100%”, height = 3 }) {
+return (
+<div style={{ width, height, background: DB.border, borderRadius: 2, overflow: “hidden” }}>
+<div style={{ width: “40%”, height: “100%”, background: color, borderRadius: 2 }} />
+</div>
+);
+}
+
+function DBLogo() {
+return (
+<div style={{ display: “flex”, alignItems: “center”, gap: 8 }}>
+<div style={{ display: “flex”, gap: 2 }}>
+{[1, 0.6, 0.35].map((w, i) => (
+<div key={i} style={{ width: 3 * w * 4, height: 18, background: DB.white, borderRadius: 1, opacity: 0.9 + i * 0.03 }} />
+))}
+</div>
+<span style={{ fontSize: 14, fontWeight: 700, color: DB.white, letterSpacing: “0.12em”, textTransform: “uppercase” }}>Danske Bank</span>
+</div>
+);
+}
+
+function Chip({ label, color = DB.navy, bg = DB.tealLt }) {
+return (
+<span style={{ fontSize: 9, fontWeight: 600, letterSpacing: “0.07em”, padding: “2px 8px”, borderRadius: 3, background: bg, color, textTransform: “uppercase”, whiteSpace: “nowrap” }}>
+{label}
+</span>
+);
+}
+
+function ratingColor(r) {
+if (r.startsWith(“A”)) return { text: DB.success, bg: DB.successBg };
+if (r.startsWith(“BBB”)) return { text: DB.warning, bg: DB.warningBg };
+return { text: DB.danger, bg: DB.dangerBg };
+}
+
+function leverageColor(l) {
+if (l > 5) return { text: DB.danger, bg: DB.dangerBg };
+if (l > 3) return { text: DB.warning, bg: DB.warningBg };
+return { text: DB.success, bg: DB.successBg };
+}
+
+function trendIcon(t) { return t === “positive” ? “↑” : t === “negative” ? “↓” : “→”; }
+function trendColor(t) { return t === “positive” ? DB.success : t === “negative” ? DB.danger : DB.muted; }
+
+function LoadingDots({ label = “Generating…” }) {
+return (
+<div style={{ display: “flex”, alignItems: “center”, gap: 10, padding: “24px 0” }}>
+<div style={{ display: “flex”, gap: 5 }}>
+{[0, 1, 2].map(i => (
+<div key={i} style={{ width: 7, height: 7, borderRadius: “50%”, background: DB.navy, animation: “dbpulse 1.2s ease-in-out infinite”, animationDelay: `${i * 0.2}s` }} />
+))}
+</div>
+<span style={{ fontSize: 12, color: DB.muted }}>{label}</span>
+</div>
+);
+}
+
+function ErrorCard({ message, onRetry }) {
+const [expanded, setExpanded] = useState(false);
+return (
+<div style={{ background: DB.dangerBg, border: `1px solid #F5C6C2`, borderLeft: `3px solid ${DB.danger}`, borderRadius: 6, padding: “14px 16px”, marginBottom: 14 }}>
+<div style={{ fontSize: 12, color: DB.danger, fontWeight: 600, marginBottom: 8 }}>⚠ Unable to load — API error</div>
+<div style={{ fontSize: 10, color: DB.danger, lineHeight: 1.5, marginBottom: 10,
+maxHeight: expanded ? 200 : 48, overflowY: expanded ? “auto” : “hidden”,
+background: “#fde8e6”, borderRadius: 4, padding: “6px 8px”,
+fontFamily: “monospace”, wordBreak: “break-all”, transition: “max-height .2s”
+}}>{message}</div>
+<div style={{ display: “flex”, gap: 8 }}>
+<button onClick={onRetry} style={{ fontSize: 11, color: DB.white, background: DB.navy, border: “none”, borderRadius: 4, padding: “6px 14px”, cursor: “pointer”, fontWeight: 600 }}>↺ Retry</button>
+<button onClick={() => setExpanded(e => !e)} style={{ fontSize: 11, color: DB.muted, background: “transparent”, border: `1px solid ${DB.border}`, borderRadius: 4, padding: “6px 10px”, cursor: “pointer” }}>{expanded ? “Collapse” : “Show full error”}</button>
+</div>
+</div>
+);
+}
+
+function SectionHeader({ icon, title, subtitle }) {
+return (
+<div style={{ marginBottom: 20 }}>
+<div style={{ display: “flex”, alignItems: “center”, gap: 10, marginBottom: 6 }}>
+<div style={{ width: 32, height: 32, borderRadius: 6, background: DB.navy, display: “flex”, alignItems: “center”, justifyContent: “center”, fontSize: 16, flexShrink: 0 }}>{icon}</div>
+<div>
+<div style={{ fontSize: 17, fontWeight: 700, color: DB.navy, letterSpacing: “-0.01em”, fontFamily: “‘DB Sans’, ‘Helvetica Neue’, sans-serif” }}>{title}</div>
+{subtitle && <div style={{ fontSize: 10, color: DB.muted, marginTop: 1, letterSpacing: “0.02em” }}>{subtitle}</div>}
+</div>
+</div>
+<ProgressBar color={DB.teal} />
+</div>
+);
+}
+
+// ─── Client Selector ──────────────────────────────────────────────────────────
+
+function ClientSelector({ onSelect }) {
+const [search, setSearch] = useState(””);
+const [sectorFilter, setSectorFilter] = useState(“All Sectors”);
+const [rmFilter, setRmFilter] = useState(“All RMs”);
+const rms = [“All RMs”, …Array.from(new Set(CLIENTS.map(c => c.rm)))];
+
+const filtered = useMemo(() => CLIENTS.filter(c => {
+const q = search.toLowerCase();
+return (c.name.toLowerCase().includes(q) || c.cfo.toLowerCase().includes(q) || c.sector.toLowerCase().includes(q))
+&& (sectorFilter === “All Sectors” || c.sector === sectorFilter)
+&& (rmFilter === “All RMs” || c.rm === rmFilter);
+}).sort((a, b) => a.meetingDaysAway - b.meetingDaysAway), [search, sectorFilter, rmFilter]);
+
+return (
+<div className="app-shell">
+
+```
+  {/* Dansk Bank top bar */}
+  <div style={{ background: DB.navy, padding: "14px 16px 12px" }}>
+    <DBLogo />
+    <div style={{ marginTop: 14, marginBottom: 2 }}>
+      <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 3 }}>Corporate Banking</div>
+      <div style={{ fontSize: 22, fontWeight: 700, color: DB.white, letterSpacing: "-0.02em" }}>Meeting Prep</div>
+    </div>
+    {/* Progress bar motif */}
+    <div style={{ display: "flex", gap: 3, marginTop: 12 }}>
+      <div style={{ flex: 4, height: 3, background: "rgba(255,255,255,0.9)", borderRadius: 2 }} />
+      <div style={{ flex: 2.5, height: 3, background: "rgba(255,255,255,0.45)", borderRadius: 2 }} />
+      <div style={{ flex: 1.5, height: 3, background: "rgba(255,255,255,0.2)", borderRadius: 2 }} />
+    </div>
+  </div>
+
+  {/* Stats strip */}
+  <div style={{ background: DB.navyDk, padding: "10px 16px", display: "flex", gap: 0 }}>
+    {[
+      { l: "Clients", v: CLIENTS.length },
+      { l: "Meetings this month", v: CLIENTS.filter(c => c.meetingDaysAway <= 30).length },
+      { l: "This week", v: CLIENTS.filter(c => c.meetingDaysAway <= 7).length },
+    ].map((s, i) => (
+      <div key={s.l} style={{ flex: 1, textAlign: "center", borderRight: i < 2 ? `1px solid rgba(255,255,255,0.1)` : "none" }}>
+        <div style={{ fontSize: 20, fontWeight: 700, color: DB.white }}>{s.v}</div>
+        <div style={{ fontSize: 9, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "0.07em", marginTop: 1 }}>{s.l}</div>
+      </div>
+    ))}
+  </div>
+
+  {/* Search + filter */}
+  <div style={{ padding: "14px 16px 8px", background: DB.white, borderBottom: `1px solid ${DB.border}` }}>
+    <div style={{ position: "relative", marginBottom: 10 }}>
+      <span style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", fontSize: 13, color: DB.mutedLt }}>🔍</span>
+      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search client, CFO or sector…"
+        style={{ width: "100%", padding: "9px 12px 9px 34px", background: DB.bg, border: `1px solid ${DB.border}`, borderRadius: 5, color: DB.text, fontSize: 12, outline: "none", fontFamily: "inherit" }} />
+    </div>
+    <div style={{ display: "flex", gap: 6 }}>
+      <select value={sectorFilter} onChange={e => setSectorFilter(e.target.value)}
+        style={{ flex: 1, fontSize: 10, padding: "6px 8px", borderRadius: 5, background: DB.bg, border: `1px solid ${DB.border}`, color: DB.muted, outline: "none", cursor: "pointer" }}>
+        {SECTORS.map(s => <option key={s}>{s}</option>)}
+      </select>
+      <select value={rmFilter} onChange={e => setRmFilter(e.target.value)}
+        style={{ flex: 1, fontSize: 10, padding: "6px 8px", borderRadius: 5, background: DB.bg, border: `1px solid ${DB.border}`, color: DB.muted, outline: "none", cursor: "pointer" }}>
+        {rms.map(r => <option key={r}>{r}</option>)}
+      </select>
+      {(search || sectorFilter !== "All Sectors" || rmFilter !== "All RMs") && (
+        <button onClick={() => { setSearch(""); setSectorFilter("All Sectors"); setRmFilter("All RMs"); }}
+          style={{ fontSize: 10, padding: "6px 12px", borderRadius: 5, background: "transparent", border: `1px solid ${DB.border}`, color: DB.danger, cursor: "pointer" }}>Clear</button>
+      )}
+    </div>
+  </div>
+
+  {/* Client list */}
+  <div style={{ flex: 1, padding: "12px 16px 32px", overflowY: "auto" }}>
+    {filtered.length === 0 && (
+      <div style={{ textAlign: "center", padding: "48px 0", color: DB.muted, fontSize: 13 }}>No clients match your search</div>
+    )}
+    {filtered.map((c, idx) => {
+      const rc = ratingColor(c.rating);
+      const lc = leverageColor(c.leverageRaw);
+      const urgent = c.meetingDaysAway <= 7;
+      return (
+        <div key={c.id} onClick={() => onSelect(c)} style={{
+          background: DB.white, border: `1px solid ${DB.border}`,
+          borderLeft: `4px solid ${urgent ? DB.teal : DB.navy}`,
+          borderRadius: 6, padding: "14px 14px", marginBottom: 10,
+          cursor: "pointer", transition: "box-shadow .15s, border-color .15s",
+          animation: "dbfadeup .3s ease both", animationDelay: `${idx * 0.04}s`,
+        }}
+          onMouseEnter={e => e.currentTarget.style.boxShadow = "0 2px 12px rgba(0,63,99,0.12)"}
+          onMouseLeave={e => e.currentTarget.style.boxShadow = "none"}
+        >
+          {/* Name row */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
+                <div style={{ width: 30, height: 30, borderRadius: 5, background: DB.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, color: DB.white, letterSpacing: "0.04em", flexShrink: 0 }}>{c.shortName}</div>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: DB.navy, lineHeight: 1.2 }}>{c.name}</div>
+                  <div style={{ fontSize: 10, color: DB.muted, marginTop: 1 }}>{c.flag} {c.country} · CFO: {c.cfo}</div>
+                </div>
+              </div>
+            </div>
+            <div style={{ textAlign: "right", flexShrink: 0, marginLeft: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: urgent ? DB.teal : DB.navy }}>{c.meetingDate}</div>
+              <div style={{ fontSize: 10, color: urgent ? DB.teal : DB.muted, fontWeight: urgent ? 600 : 400 }}>in {c.meetingDaysAway} days</div>
+            </div>
+          </div>
+
+          {/* Sector */}
+          <div style={{ fontSize: 10, color: DB.muted, marginBottom: 10, paddingBottom: 10, borderBottom: `1px solid ${DB.border}` }}>
+            {c.sector}
+          </div>
+
+          {/* KPI row */}
+          <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+            {[
+              { l: "Revenue", v: c.revenue, tc: DB.text },
+              { l: "EBITDA%", v: c.ebitdaMargin, tc: DB.text },
+              { l: "Rating", v: c.rating, tc: rc.text, bg: rc.bg },
+              { l: "Leverage", v: c.leverage, tc: lc.text, bg: lc.bg },
+            ].map(k => (
+              <div key={k.l} style={{ flex: 1, background: k.bg || DB.bg, borderRadius: 4, padding: "5px 4px", textAlign: "center" }}>
+                <div style={{ fontSize: 7, color: DB.mutedLt, textTransform: "uppercase", letterSpacing: "0.06em" }}>{k.l}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: k.tc, marginTop: 2 }}>{k.v}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Footer */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ fontSize: 10, color: DB.muted }}>RM: <span style={{ color: DB.navy, fontWeight: 600 }}>{c.rm}</span></div>
+            <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+              {c.primaryBank && <Chip label="Lead Bank" color={DB.white} bg={DB.navy} />}
+              <Chip label={`Since ${c.relationshipSince}`} color={DB.muted} bg={DB.bg} />
+              <span style={{ fontSize: 12, color: trendColor(c.ratingTrend), fontWeight: 700 }}>{trendIcon(c.ratingTrend)}</span>
+            </div>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+
+  <STYLES />
+</div>
+```
+
+);
+}
+
+// ─── Peer Chart ───────────────────────────────────────────────────────────────
+
+function PeerChart({ metric, data, format, label, goodIsHigh = true }) {
+const values = data.map(d => d[metric]);
+const max = Math.max(…values) * 1.15;
+return (
+<div style={{ marginBottom: 16 }}>
+<div style={{ fontSize: 10, color: DB.muted, textTransform: “uppercase”, letterSpacing: “0.08em”, marginBottom: 10 }}>{label}</div>
+{[…data].sort((a, b) => goodIsHigh ? b[metric] - a[metric] : a[metric] - b[metric]).map((d, i) => {
+const pct = (d[metric] / max) * 100;
+const rank = […data].sort((a, b) => goodIsHigh ? b[metric] - a[metric] : a[metric] - b[metric]).findIndex(x => x.name === d.name) + 1;
+const barColor = d.isClient ? DB.teal : rank === 1 ? DB.success : DB.border;
+return (
+<div key={d.name} style={{ marginBottom: 8 }}>
+<div style={{ display: “flex”, justifyContent: “space-between”, marginBottom: 4 }}>
+<span style={{ fontSize: 11, color: d.isClient ? DB.navy : DB.muted, fontWeight: d.isClient ? 700 : 400 }}>{d.isClient ? “▶ “ : “”}{d.name}</span>
+<span style={{ fontSize: 11, color: d.isClient ? DB.teal : DB.muted, fontWeight: 700 }}>{format(d[metric])}</span>
+</div>
+<div style={{ background: DB.bg, borderRadius: 2, height: 6 }}>
+<div style={{ width: `${pct}%`, height: “100%”, background: barColor, borderRadius: 2, transition: “width .5s ease” }} />
+</div>
+</div>
+);
+})}
+</div>
+);
+}
+
+// ─── News Section ─────────────────────────────────────────────────────────────
+
+function NewsSection({ client }) {
+const { news } = getContentForClient(client);
+
+const ic = {
+positive: { border: DB.success, bg: DB.successBg, chip: { color: DB.success, bg: “#D4EDDA” } },
+negative: { border: DB.danger,  bg: DB.dangerBg,  chip: { color: DB.danger,  bg: “#FDDCDA” } },
+neutral:  { border: DB.teal,    bg: DB.tealLt,    chip: { color: DB.teal,    bg: “#CCE8F0” } },
+};
+
+return (
+<div>
+<SectionHeader icon=“📰” title=“Sector News & Trends” subtitle={`${client.sector} · ${client.country} · April 2026`} />
+{news.map((item, i) => {
+const s = ic[item.impact] || ic.neutral;
+return (
+<div key={i} style={{ background: s.bg, border: `1px solid ${s.border}33`, borderLeft: `3px solid ${s.border}`, borderRadius: 6, padding: “14px 14px”, marginBottom: 10, animation: “dbfadeup .35s ease both”, animationDelay: `${i * 0.07}s` }}>
+<div style={{ display: “flex”, justifyContent: “space-between”, alignItems: “flex-start”, gap: 8, marginBottom: 6 }}>
+<div style={{ fontSize: 14, fontWeight: 700, color: DB.navy, lineHeight: 1.35, flex: 1 }}>{item.headline}</div>
+<Chip label={item.tag} color={s.chip.color} bg={s.chip.bg} />
+</div>
+<div style={{ fontSize: 11, color: DB.muted, lineHeight: 1.65, marginBottom: 8 }}>{item.summary}</div>
+<div style={{ fontSize: 10, color: s.border, background: `${s.border}18`, borderRadius: 4, padding: “5px 9px”, fontWeight: 500 }}>
+▸ {item.relevance}
+</div>
+</div>
+);
+})}
+</div>
+);
+}
+
+// ─── Talking Points ───────────────────────────────────────────────────────────
+
+function TalkingPointsSection({ client }) {
+const { points } = getContentForClient(client);
+
+const pc = {
+high:   { border: DB.danger,  bg: DB.dangerBg,  chip: { color: DB.white, bg: DB.danger } },
+medium: { border: DB.warning, bg: DB.warningBg, chip: { color: DB.white, bg: DB.warning } },
+low:    { border: DB.teal,    bg: DB.tealLt,    chip: { color: DB.white, bg: DB.teal } },
+};
+
+return (
+<div>
+<SectionHeader icon="🎯" title="Talking Points" subtitle="Sector trends connected to client financials & product opportunities" />
+{points.map((p, i) => {
+const s = pc[p.priority] || pc.medium;
+return (
+<div key={i} style={{ background: s.bg, border: `1px solid ${s.border}33`, borderLeft: `3px solid ${s.border}`, borderRadius: 6, padding: “14px 14px”, marginBottom: 12, animation: “dbfadeup .35s ease both”, animationDelay: `${i * 0.08}s` }}>
+<div style={{ display: “flex”, justifyContent: “space-between”, alignItems: “center”, marginBottom: 8, gap: 8 }}>
+<div style={{ fontSize: 14, fontWeight: 700, color: DB.navy, lineHeight: 1.2 }}>{p.topic}</div>
+<Chip label={p.priority} color={s.chip.color} bg={s.chip.bg} />
+</div>
+<div style={{ fontSize: 11, color: DB.text, lineHeight: 1.7, marginBottom: p.product_suggestions?.length ? 10 : 0 }}>{p.point}</div>
+{p.product_suggestions?.length > 0 && (
+<div style={{ borderTop: `1px solid ${s.border}33`, paddingTop: 10 }}>
+<div style={{ fontSize: 9, color: DB.muted, textTransform: “uppercase”, letterSpacing: “0.08em”, marginBottom: 7 }}>Product Opportunities</div>
+{p.product_suggestions.map((ps, j) => (
+<div key={j} style={{ display: “flex”, gap: 9, marginBottom: 6, alignItems: “flex-start” }}>
+<div style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 4, background: DB.navy, display: “flex”, alignItems: “center”, justifyContent: “center”, fontSize: 11, marginTop: 1 }}>🏦</div>
+<div>
+<div style={{ fontSize: 11, fontWeight: 700, color: DB.navy }}>{ps.product}</div>
+<div style={{ fontSize: 10, color: DB.muted, lineHeight: 1.5 }}>{ps.rationale}</div>
+</div>
+</div>
+))}
+</div>
+)}
+</div>
+);
+})}
+</div>
+);
+}
+
+// ─── SVG Line / Bar Chart ─────────────────────────────────────────────────────
+
+function LineChart({ series, labels, height = 90, showZero = false, yLabel = “” }) {
+const W = 340, H = height, PAD = { t: 8, r: 8, b: 22, l: 36 };
+const cW = W - PAD.l - PAD.r;
+const cH = H - PAD.t - PAD.b;
+const allVals = series.flatMap(s => s.values);
+const minV = showZero ? Math.min(0, Math.min(…allVals)) : Math.min(…allVals);
+const maxV = Math.max(…allVals);
+const range = maxV - minV || 1;
+
+const px = (i) => PAD.l + (i / (labels.length - 1)) * cW;
+const py = (v) => PAD.t + cH - ((v - minV) / range) * cH;
+
+const tickY = [minV, (minV + maxV) / 2, maxV].map(v => Math.round(v * 10) / 10);
+const showLabels = labels.filter((_, i) => i % 4 === 0 || i === labels.length - 1);
+
+return (
+<svg viewBox={`0 0 ${W} ${H}`} style={{ width: “100%”, height }} preserveAspectRatio=“none”>
+{/* Grid lines */}
+{tickY.map((v, i) => (
+<g key={i}>
+<line x1={PAD.l} y1={py(v)} x2={W - PAD.r} y2={py(v)} stroke={DB.border} strokeWidth=“0.5” />
+<text x={PAD.l - 4} y={py(v) + 3} textAnchor=“end” fontSize=“7” fill={DB.mutedLt}>{v}</text>
+</g>
+))}
+{/* Zero line */}
+{showZero && minV < 0 && <line x1={PAD.l} y1={py(0)} x2={W - PAD.r} y2={py(0)} stroke={DB.muted} strokeWidth=“1” strokeDasharray=“3,2” />}
+{/* X axis labels */}
+{labels.map((l, i) => showLabels.includes(l) && (
+<text key={i} x={px(i)} y={H - 4} textAnchor=“middle” fontSize=“7” fill={DB.mutedLt}>{l}</text>
+))}
+{/* Series */}
+{series.map((s, si) => {
+const pts = s.values.map((v, i) => `${px(i)},${py(v)}`).join(” “);
+return (
+<g key={si}>
+<polyline points={pts} fill="none" stroke={s.color} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" opacity="0.9" />
+<circle cx={px(s.values.length - 1)} cy={py(s.values[s.values.length - 1])} r=“2.5” fill={s.color} />
+</g>
+);
+})}
+</svg>
+);
+}
+
+function BarChart({ values, labels, color = DB.navy, negColor = DB.danger, height = 80 }) {
+const W = 340, H = height, PAD = { t: 8, r: 8, b: 22, l: 36 };
+const cW = W - PAD.l - PAD.r;
+const cH = H - PAD.t - PAD.b;
+const minV = Math.min(0, Math.min(…values));
+const maxV = Math.max(…values);
+const range = maxV - minV || 1;
+const zero = PAD.t + cH - ((0 - minV) / range) * cH;
+const bw = Math.max(2, (cW / values.length) - 2);
+const showL = labels.filter((_, i) => i % 4 === 0 || i === labels.length - 1);
+
+return (
+<svg viewBox={`0 0 ${W} ${H}`} style={{ width: “100%”, height }} preserveAspectRatio=“none”>
+<line x1={PAD.l} y1={zero} x2={W - PAD.r} y2={zero} stroke={DB.border} strokeWidth=“0.8” />
+{[minV, maxV].map((v, i) => (
+<text key={i} x={PAD.l - 4} y={PAD.t + cH - ((v - minV) / range) * cH + 3} textAnchor=“end” fontSize=“7” fill={DB.mutedLt}>{Math.round(v * 10) / 10}</text>
+))}
+{values.map((v, i) => {
+const x = PAD.l + (i / values.length) * cW + 1;
+const barH = Math.abs((v / range) * cH);
+const y = v >= 0 ? zero - barH : zero;
+return (
+<g key={i}>
+<rect x={x} y={y} width={bw} height={barH} fill={v >= 0 ? color : negColor} rx=“1” opacity=“0.85” />
+{showL.includes(labels[i]) && <text x={x + bw / 2} y={H - 4} textAnchor=“middle” fontSize=“7” fill={DB.mutedLt}>{labels[i]}</text>}
+</g>
+);
+})}
+</svg>
+);
+}
+
+// ─── Products & Usage Section ─────────────────────────────────────────────────
+
+function ProductsSection({ client }) {
+const data = getProductData(client);
+const [activeCredit, setActiveCredit] = useState(0);
+const [productTab, setProductTab] = useState(“credit”);
+
+const productTabs = [
+{ id: “credit”,  label: “Credit”,    icon: “💳” },
+{ id: “cash”,    label: “Cash Mgmt”, icon: “🏦” },
+{ id: “markets”, label: “Markets”,   icon: “📈” },
+];
+
+const cl = data.creditLines[activeCredit];
+const latestDrawn = cl.drawn[cl.drawn.length - 1];
+const utilPct = Math.round((latestDrawn / cl.limit) * 100);
+const utilColor = utilPct > 85 ? DB.danger : utilPct > 65 ? DB.warning : DB.success;
+
+const payAcc = data.paymentAccount;
+const latestBal = payAcc.balance[payAcc.balance.length - 1];
+const ytdIn  = payAcc.inflows.slice(20).reduce((a, b) => a + b, 0).toFixed(1);
+const ytdOut = payAcc.outflows.slice(20).reduce((a, b) => a + b, 0).toFixed(1);
+
+return (
+<div>
+<SectionHeader icon="💼" title="Products & Usage" subtitle="Live positions, utilisation & 24-month history" />
+
+```
+  {/* Sub-tabs */}
+  <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
+    {productTabs.map(t => (
+      <button key={t.id} onClick={() => setProductTab(t.id)} style={{
+        flex: 1, fontSize: 10, padding: "6px 4px", borderRadius: 5, cursor: "pointer",
+        border: `1px solid ${productTab === t.id ? DB.navy : DB.border}`,
+        background: productTab === t.id ? DB.navy : DB.white,
+        color: productTab === t.id ? DB.white : DB.muted,
+        fontWeight: productTab === t.id ? 600 : 400,
+        display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
+      }}><span>{t.icon}</span>{t.label}</button>
+    ))}
+  </div>
+
+  {/* ── CREDIT ── */}
+  {productTab === "credit" && (
+    <div>
+      {/* Facility selector */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+        {data.creditLines.map((l, i) => (
+          <button key={l.id} onClick={() => setActiveCredit(i)} style={{
+            flex: 1, fontSize: 9, padding: "5px 4px", borderRadius: 4, cursor: "pointer",
+            border: `1px solid ${activeCredit === i ? l.color : DB.border}`,
+            background: activeCredit === i ? l.color + "18" : DB.white,
+            color: activeCredit === i ? l.color : DB.muted, fontWeight: activeCredit === i ? 700 : 400,
+          }}>{l.id}</button>
+        ))}
+      </div>
+
+      {/* Facility detail card */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `4px solid ${cl.color}`, borderRadius: 6, padding: "14px", marginBottom: 14 }}>
+        <div style={{ fontWeight: 700, fontSize: 14, color: DB.navy, marginBottom: 10 }}>{cl.label}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 16px", marginBottom: 12 }}>
+          {[["Limit", `€${cl.limit}M`], ["Currency", cl.currency], ["Rate", cl.rate], ["Maturity", cl.maturity], ["Collateral", cl.collateral]].map(([k, v]) => (
+            <div key={k}>
+              <div style={{ fontSize: 9, color: DB.mutedLt, textTransform: "uppercase", letterSpacing: "0.06em" }}>{k}</div>
+              <div style={{ fontSize: 11, color: DB.text, fontWeight: 600, marginTop: 1 }}>{v}</div>
+            </div>
+          ))}
+        </div>
+        {/* Utilisation bar */}
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+          <span style={{ fontSize: 10, color: DB.muted }}>Utilisation</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: utilColor }}>€{latestDrawn}M / {utilPct}%</span>
+        </div>
+        <div style={{ background: DB.bg, borderRadius: 3, height: 8, marginBottom: 6 }}>
+          <div style={{ width: `${utilPct}%`, height: "100%", background: utilColor, borderRadius: 3, transition: "width .5s" }} />
+        </div>
+      </div>
+
+      {/* Drawn balance chart */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "12px 14px", marginBottom: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Drawn Balance — 24 months (€M)</div>
+        <div style={{ fontSize: 9, color: DB.muted, marginBottom: 8 }}>Withdrawals & redemptions reflected in balance movement</div>
+        <LineChart series={[{ values: cl.drawn, color: cl.color }]} labels={MONTHS} height={90} />
+      </div>
+
+      {/* Month-on-month change = implied withdrawals/redemptions */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "12px 14px" }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Net Drawdown / Redemption (€M)</div>
+        <div style={{ fontSize: 9, color: DB.muted, marginBottom: 8 }}>Positive = drawdown, Negative = repayment</div>
+        <BarChart
+          values={cl.drawn.map((v, i) => i === 0 ? 0 : Math.round((v - cl.drawn[i - 1]) * 10) / 10)}
+          labels={MONTHS}
+          color={cl.color}
+          negColor={DB.success}
+          height={80}
+        />
+      </div>
+    </div>
+  )}
+
+  {/* ── CASH MANAGEMENT ── */}
+  {productTab === "cash" && (
+    <div>
+      {/* Account summary */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `4px solid ${DB.teal}`, borderRadius: 6, padding: "14px", marginBottom: 14 }}>
+        <div style={{ fontWeight: 700, fontSize: 13, color: DB.navy, marginBottom: 8 }}>EUR Main Operating Account</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 4 }}>
+          {[
+            { l: "YTD Inflows", v: `€${ytdIn}M`, c: DB.success },
+            { l: "YTD Outflows", v: `€${ytdOut}M`, c: DB.danger },
+            { l: "Curr. Balance", v: `${latestBal >= 0 ? "+" : ""}€${latestBal}M`, c: latestBal >= 0 ? DB.success : DB.danger },
+          ].map(k => (
+            <div key={k.l} style={{ background: DB.bg, borderRadius: 5, padding: "8px", textAlign: "center" }}>
+              <div style={{ fontSize: 8, color: DB.mutedLt, textTransform: "uppercase", marginBottom: 2 }}>{k.l}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: k.c }}>{k.v}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* In/Out flow chart */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "12px 14px", marginBottom: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Monthly Cash Flows — 24 months (€M)</div>
+        <div style={{ display: "flex", gap: 12, fontSize: 9, color: DB.muted, marginBottom: 8 }}>
+          <span style={{ color: DB.teal }}>● Inflows</span>
+          <span style={{ color: DB.danger }}>● Outflows</span>
+        </div>
+        <LineChart
+          series={[
+            { values: payAcc.inflows, color: DB.teal },
+            { values: payAcc.outflows, color: DB.danger },
+          ]}
+          labels={MONTHS} height={100}
+        />
+      </div>
+
+      {/* Net surplus/deficit */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "12px 14px", marginBottom: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Monthly Net Position (€M)</div>
+        <div style={{ fontSize: 9, color: DB.muted, marginBottom: 8 }}>Surplus (green) / Deficit (red)</div>
+        <BarChart values={payAcc.balance} labels={MONTHS} color={DB.teal} negColor={DB.danger} height={85} />
+      </div>
+
+      {/* Trade Finance */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `4px solid #9B59B6`, borderRadius: 6, padding: "14px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 13, color: DB.navy }}>Trade Finance</div>
+            <div style={{ fontSize: 10, color: DB.muted, marginTop: 2 }}>{data.tradeFinance.instruments.join(" · ")}</div>
+          </div>
+          <Chip label="Active" color={DB.white} bg={DB.success} />
+        </div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Outstanding Exposure (€M)</div>
+        <LineChart series={[{ values: data.tradeFinance.outstanding, color: "#9B59B6" }]} labels={MONTHS} height={80} />
+        <div style={{ fontSize: 10, color: DB.muted, marginTop: 6 }}>
+          Current outstanding: €{data.tradeFinance.outstanding[23].toFixed(1)}M &nbsp;·&nbsp;
+          Peak (24m): €{Math.max(...data.tradeFinance.outstanding).toFixed(1)}M
+        </div>
+      </div>
+    </div>
+  )}
+
+  {/* ── MARKETS ── */}
+  {productTab === "markets" && (
+    <div>
+      {/* FX */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `4px solid ${DB.warning}`, borderRadius: 6, padding: "14px", marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 13, color: DB.navy }}>FX — Foreign Exchange</div>
+            <div style={{ fontSize: 10, color: DB.muted, marginTop: 2 }}>Active pairs: {data.fx.pairs.join(" · ")}</div>
+          </div>
+          <Chip label="Active" color={DB.white} bg={DB.success} />
+        </div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Monthly Notional Volume (€M)</div>
+        <LineChart series={[{ values: data.fx.monthly, color: DB.warning }]} labels={MONTHS} height={80} />
+        <div style={{ fontSize: 10, color: DB.muted, marginTop: 6 }}>
+          Avg monthly volume: €{(data.fx.monthly.reduce((a, b) => a + b, 0) / 24).toFixed(1)}M &nbsp;·&nbsp;
+          YTD 2026: €{data.fx.monthly.slice(20).reduce((a, b) => a + b, 0).toFixed(1)}M
+        </div>
+      </div>
+
+      {/* Money Market */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `4px solid #16A085`, borderRadius: 6, padding: "14px", marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 13, color: DB.navy }}>Money Market Deposits</div>
+            <div style={{ fontSize: 10, color: DB.muted, marginTop: 2 }}>Avg rate: {data.moneyMarket.avgRate}% · O/N to 3M tenors</div>
+          </div>
+          <Chip label="Active" color={DB.white} bg={DB.success} />
+        </div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Deposit Balance (€M)</div>
+        <LineChart series={[{ values: data.moneyMarket.deposits, color: "#16A085" }]} labels={MONTHS} height={80} />
+      </div>
+
+      {/* Fixed Income */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `4px solid #5B6EAE`, borderRadius: 6, padding: "14px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 13, color: DB.navy }}>Fixed Income Holdings</div>
+            <div style={{ fontSize: 10, color: DB.muted, marginTop: 2 }}>Avg yield: {data.fixedIncome.avgYield}% · IG corporate & sovereign</div>
+          </div>
+          <Chip label="Active" color={DB.white} bg={DB.success} />
+        </div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Notional Holdings (€M)</div>
+        <LineChart series={[{ values: data.fixedIncome.holdings, color: "#5B6EAE" }]} labels={MONTHS} height={80} />
+      </div>
+    </div>
+  )}
+</div>
+```
+
+);
+}
+
+// ─── Earnings Section ─────────────────────────────────────────────────────────
+
+function EarningsSection({ client }) {
+const data = getEarningsData(client);
+const [view, setView] = useState(“total”);
+
+const ytdTotal = data.ytd;
+const fy2025 = data.fy2025;
+const vsLastYear = Math.round(((ytdTotal / (fy2025 / 12 * 4)) - 1) * 100);
+
+return (
+<div>
+<SectionHeader icon="💰" title="Client Earnings" subtitle="Interest income, fees & revenue streams — €K" />
+
+```
+  {/* KPI row */}
+  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
+    {[
+      { l: "YTD 2026 (4m)", v: `€${ytdTotal}K`, c: DB.navy },
+      { l: "FY 2025", v: `€${fy2025}K`, c: DB.teal },
+      { l: "vs Last Year", v: `${vsLastYear >= 0 ? "+" : ""}${vsLastYear}%`, c: vsLastYear >= 0 ? DB.success : DB.danger },
+    ].map(k => (
+      <div key={k.l} style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "10px 8px", textAlign: "center" }}>
+        <div style={{ fontSize: 8, color: DB.mutedLt, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 3 }}>{k.l}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: k.c }}>{k.v}</div>
+      </div>
+    ))}
+  </div>
+
+  {/* View toggle */}
+  <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+    {[{ id: "total", label: "Total Revenue" }, { id: "breakdown", label: "By Stream" }].map(t => (
+      <button key={t.id} onClick={() => setView(t.id)} style={{
+        flex: 1, fontSize: 10, padding: "6px 8px", borderRadius: 5, cursor: "pointer",
+        border: `1px solid ${view === t.id ? DB.navy : DB.border}`,
+        background: view === t.id ? DB.navy : DB.white,
+        color: view === t.id ? DB.white : DB.muted,
+        fontWeight: view === t.id ? 600 : 400,
+      }}>{t.label}</button>
+    ))}
+  </div>
+
+  {/* Total revenue chart */}
+  {view === "total" && (
+    <div>
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "12px 14px", marginBottom: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 2 }}>Total Monthly Revenue (€K)</div>
+        <div style={{ fontSize: 9, color: DB.muted, marginBottom: 8 }}>All income streams combined</div>
+        <LineChart series={[{ values: data.total, color: DB.navy }]} labels={MONTHS} height={100} />
+      </div>
+
+      {/* YTD waterfall by stream */}
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "12px 14px" }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: DB.navy, marginBottom: 12 }}>YTD 2026 Revenue Mix</div>
+        {data.breakdown.map(s => {
+          const pct = Math.round((s.ytd / ytdTotal) * 100);
+          return (
+            <div key={s.label} style={{ marginBottom: 9 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+                <span style={{ fontSize: 10, color: DB.text }}>{s.label}</span>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <span style={{ fontSize: 10, color: DB.muted }}>{pct}%</span>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: DB.navy, minWidth: 54, textAlign: "right" }}>€{s.ytd}K</span>
+                </div>
+              </div>
+              <div style={{ background: DB.bg, borderRadius: 2, height: 6 }}>
+                <div style={{ width: `${pct}%`, height: "100%", background: s.color, borderRadius: 2, transition: "width .5s", opacity: 0.85 }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  )}
+
+  {/* Breakdown by stream */}
+  {view === "breakdown" && (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {data.breakdown.map(s => (
+        <div key={s.label} style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `3px solid ${s.color}`, borderRadius: 6, padding: "12px 14px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: DB.navy }}>{s.label}</div>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: s.color }}>€{s.ytd}K</div>
+              <div style={{ fontSize: 8, color: DB.mutedLt }}>YTD 2026</div>
+            </div>
+          </div>
+          <LineChart series={[{ values: s.values, color: s.color }]} labels={MONTHS} height={70} />
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+```
+
+);
+}
+
+// ─── Engagement Section ───────────────────────────────────────────────────────
+
+function EngagementSection({ client }) {
+const { past, future, allActions } = getEngagementData(client);
+const [view, setView] = useState(“timeline”);
+const [expanded, setExpanded] = useState(null);
+
+const mediumColor = {
+“Dinner”:           { bg: “#FEF3E2”, border: “#F59E0B”, text: “#925C00” },
+“Video Call”:       { bg: DB.tealLt, border: DB.teal,   text: DB.teal },
+“In-Person”:        { bg: “#EAF5EE”, border: DB.success, text: DB.success },
+“Phone”:            { bg: “#F0F4FF”, border: “#5B6EAE”,  text: “#3B4E8C” },
+“Breakfast Meeting”:{ bg: “#FFF8E6”, border: “#D4A017”,  text: “#8B6914” },
+“Conference”:       { bg: “#F3E8FF”, border: “#9B59B6”,  text: “#6B3FA0” },
+};
+
+const outstanding = allActions.filter(a => !a.done);
+const doneCount   = allActions.filter(a => a.done).length;
+
+return (
+<div>
+<SectionHeader icon="🤝" title="Client Engagements" subtitle="Meeting history, notes & action tracking" />
+
+```
+  {/* View toggle */}
+  <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
+    {[
+      { id: "timeline", label: "Timeline" },
+      { id: "actions",  label: `Actions (${outstanding.length})` },
+      { id: "upcoming", label: `Upcoming (${future.length})` },
+    ].map(t => (
+      <button key={t.id} onClick={() => setView(t.id)} style={{
+        flex: 1, fontSize: 10, padding: "6px 4px", borderRadius: 5, cursor: "pointer",
+        border: `1px solid ${view === t.id ? DB.navy : DB.border}`,
+        background: view === t.id ? DB.navy : DB.white,
+        color: view === t.id ? DB.white : DB.muted,
+        fontWeight: view === t.id ? 600 : 400,
+      }}>{t.label}</button>
+    ))}
+  </div>
+
+  {/* ── TIMELINE ── */}
+  {view === "timeline" && (
+    <div>
+      {/* Quick stats */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
+        {[
+          { l: "Meetings (12m)", v: past.length },
+          { l: "Open Actions",   v: outstanding.length },
+          { l: "Completed",      v: doneCount },
+        ].map(k => (
+          <div key={k.l} style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "10px 8px", textAlign: "center" }}>
+            <div style={{ fontSize: 18, fontWeight: 700, color: DB.navy }}>{k.v}</div>
+            <div style={{ fontSize: 8, color: DB.mutedLt, textTransform: "uppercase", letterSpacing: "0.06em", marginTop: 2 }}>{k.l}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Timeline entries */}
+      <div style={{ position: "relative" }}>
+        <div style={{ position: "absolute", left: 15, top: 0, bottom: 0, width: 2, background: DB.border, borderRadius: 1 }} />
+        {past.map((eng, i) => {
+          const mc = mediumColor[eng.medium] || mediumColor["In-Person"];
+          const isOpen = expanded === i;
+          return (
+            <div key={i} style={{ display: "flex", gap: 12, marginBottom: 12, animation: "dbfadeup .3s ease both", animationDelay: `${i * 0.06}s` }}>
+              {/* Dot */}
+              <div style={{ flexShrink: 0, width: 32, display: "flex", flexDirection: "column", alignItems: "center", paddingTop: 14 }}>
+                <div style={{ width: 12, height: 12, borderRadius: "50%", background: DB.navy, border: `2px solid ${DB.white}`, boxShadow: `0 0 0 2px ${DB.navy}`, zIndex: 1 }} />
+              </div>
+              {/* Card */}
+              <div style={{ flex: 1, background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 8, overflow: "hidden" }}>
+                <div onClick={() => setExpanded(isOpen ? null : i)} style={{ padding: "12px 14px", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: DB.navy }}>{eng.type}</span>
+                      <span style={{ fontSize: 9, padding: "2px 7px", borderRadius: 3, fontWeight: 600, background: mc.bg, color: mc.text, border: `1px solid ${mc.border}33` }}>
+                        {eng.mediumIcon} {eng.medium}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 10, color: DB.muted, marginBottom: 6 }}>{eng.date}</div>
+                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                      {eng.dbAttendees.map(a => (
+                        <div key={a} style={{ fontSize: 9, padding: "2px 7px", borderRadius: 3, background: DB.navy + "18", color: DB.navy, fontWeight: 600 }}>🏦 {a}</div>
+                      ))}
+                      {eng.clientAttendees.map(a => (
+                        <div key={a.name} style={{ fontSize: 9, padding: "2px 7px", borderRadius: 3, background: DB.bg, color: DB.muted }}>👤 {a.name} · {a.role}</div>
+                      ))}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 12, color: DB.muted, flexShrink: 0, marginTop: 2 }}>{isOpen ? "▲" : "▼"}</div>
+                </div>
+                {/* Expanded */}
+                {isOpen && (
+                  <div style={{ borderTop: `1px solid ${DB.border}`, padding: "12px 14px", background: DB.bg }}>
+                    <div style={{ fontSize: 10, color: DB.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 6 }}>Meeting Notes</div>
+                    <div style={{ fontSize: 11, color: DB.text, lineHeight: 1.7, marginBottom: 14 }}>{eng.summary}</div>
+                    <div style={{ fontSize: 10, color: DB.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 }}>Action Points</div>
+                    {eng.actions.map((a, j) => {
+                      const isDone = allActions.find(x => x.text === a)?.done;
+                      return (
+                        <div key={j} style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 7 }}>
+                          <div style={{ flexShrink: 0, width: 16, height: 16, borderRadius: "50%", marginTop: 1,
+                            background: isDone ? DB.success : "transparent",
+                            border: `2px solid ${isDone ? DB.success : DB.border}`,
+                            display: "flex", alignItems: "center", justifyContent: "center",
+                          }}>
+                            {isDone && <span style={{ fontSize: 8, color: DB.white, fontWeight: 900 }}>✓</span>}
+                          </div>
+                          <div style={{ fontSize: 11, color: isDone ? DB.muted : DB.text, textDecoration: isDone ? "line-through" : "none", lineHeight: 1.5 }}>{a}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  )}
+
+  {/* ── ACTIONS ── */}
+  {view === "actions" && (
+    <div>
+      <div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 8, padding: "14px", marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: DB.navy }}>Action Completion</span>
+          <span style={{ fontSize: 11, color: DB.muted }}>{doneCount} / {allActions.length} done</span>
+        </div>
+        <div style={{ background: DB.bg, borderRadius: 4, height: 8 }}>
+          <div style={{ width: `${Math.round((doneCount / allActions.length) * 100)}%`, height: "100%", background: DB.success, borderRadius: 4, transition: "width .5s" }} />
+        </div>
+        <div style={{ display: "flex", gap: 14, marginTop: 8, fontSize: 9 }}>
+          <span style={{ color: DB.danger, fontWeight: 600 }}>● {outstanding.length} open</span>
+          <span style={{ color: DB.success }}>● {doneCount} completed</span>
+          <span style={{ color: DB.muted }}>● {allActions.filter(a => a.owner === "Client").length} awaiting client</span>
+        </div>
+      </div>
+
+      <div style={{ fontSize: 10, color: DB.muted, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 8 }}>Open Actions</div>
+      {outstanding.map((a, i) => (
+        <div key={i} style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `3px solid ${a.owner === "Client" ? DB.warning : DB.navy}`, borderRadius: 6, padding: "12px 14px", marginBottom: 8, animation: "dbfadeup .3s ease both", animationDelay: `${i * 0.05}s` }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: DB.navy, marginBottom: 4 }}>{a.text}</div>
+              <div style={{ fontSize: 10, color: DB.muted }}>From: {a.from} · {a.date}</div>
+            </div>
+            <span style={{ fontSize: 9, padding: "3px 8px", borderRadius: 3, fontWeight: 600, flexShrink: 0,
+              background: a.owner === "Client" ? DB.warningBg : DB.tealLt,
+              color: a.owner === "Client" ? DB.warning : DB.teal,
+            }}>
+              {a.owner === "Client" ? "👤 Client" : "🏦 Danske"}
+            </span>
+          </div>
+        </div>
+      ))}
+
+      {doneCount > 0 && (
+        <>
+          <div style={{ fontSize: 10, color: DB.muted, textTransform: "uppercase", letterSpacing: "0.07em", margin: "16px 0 8px" }}>Completed</div>
+          {allActions.filter(a => a.done).map((a, i) => (
+            <div key={i} style={{ background: DB.bg, border: `1px solid ${DB.border}`, borderRadius: 6, padding: "10px 14px", marginBottom: 6, opacity: 0.65 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <div style={{ width: 16, height: 16, borderRadius: "50%", background: DB.success, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <span style={{ fontSize: 8, color: DB.white, fontWeight: 900 }}>✓</span>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: DB.muted, textDecoration: "line-through" }}>{a.text}</div>
+                  <div style={{ fontSize: 9, color: DB.mutedLt, marginTop: 2 }}>From: {a.from}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  )}
+
+  {/* ── UPCOMING ── */}
+  {view === "upcoming" && (
+    <div>
+      {future[0] && (
+        <div style={{ background: DB.tealLt, border: `1px solid ${DB.teal}44`, borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
+          <div style={{ fontSize: 11, color: DB.teal, fontWeight: 600 }}>📅 Next meeting in {future[0].daysAhead} days — {future[0].date}</div>
+          <div style={{ fontSize: 10, color: DB.muted, marginTop: 3 }}>{future[0].type} · {future[0].mediumIcon} {future[0].medium}</div>
+        </div>
+      )}
+      {future.map((mtg, i) => {
+        const mc = mediumColor[mtg.medium] || mediumColor["In-Person"];
+        return (
+          <div key={i} style={{ background: DB.white, border: `1px solid ${DB.border}`, borderLeft: `3px solid ${DB.teal}`, borderRadius: 8, padding: "14px", marginBottom: 12, animation: "dbfadeup .3s ease both", animationDelay: `${i * 0.07}s` }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: DB.navy, marginBottom: 4 }}>{mtg.type}</div>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 9, padding: "2px 7px", borderRadius: 3, fontWeight: 600, background: mc.bg, color: mc.text }}>{mtg.mediumIcon} {mtg.medium}</span>
+                  <span style={{ fontSize: 10, color: DB.muted }}>{mtg.date}</span>
+                </div>
+              </div>
+              <div style={{ textAlign: "right", flexShrink: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: DB.teal }}>+{mtg.daysAhead}d</div>
+                <div style={{ fontSize: 8, color: DB.mutedLt }}>from today</div>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 5, marginBottom: 10, flexWrap: "wrap" }}>
+              {mtg.dbAttendees.map(a => (
+                <div key={a} style={{ fontSize: 9, padding: "2px 7px", borderRadius: 3, background: DB.navy + "18", color: DB.navy, fontWeight: 600 }}>🏦 {a}</div>
+              ))}
+              {mtg.clientAttendees.map(a => (
+                <div key={a.name} style={{ fontSize: 9, padding: "2px 7px", borderRadius: 3, background: DB.bg, color: DB.muted }}>👤 {a.name} · {a.role}</div>
+              ))}
+            </div>
+            <div style={{ fontSize: 10, color: DB.muted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Agenda Note</div>
+            <div style={{ fontSize: 11, color: DB.text, lineHeight: 1.65 }}>{mtg.note}</div>
+          </div>
+        );
+      })}
+    </div>
+  )}
+</div>
+```
+
+);
+}
+
+function PeerSection({ client }) {
+const [view, setView] = useState(“ebitdaMargin”);
+const metrics = [
+{ key: “ebitdaMargin”,  label: “EBITDA %”,    format: v => `${v}%`, goodIsHigh: true },
+{ key: “leverage”,      label: “Leverage”,     format: v => `${v}x`, goodIsHigh: false },
+{ key: “roic”,          label: “ROIC”,         format: v => `${v}%`, goodIsHigh: true },
+{ key: “revenueGrowth”, label: “Rev. Growth”,  format: v => `${v}%`, goodIsHigh: true },
+];
+const active = metrics.find(m => m.key === view);
+
+return (
+<div>
+<SectionHeader icon=“📊” title=“Peer Benchmarking” subtitle={`${client.sector} comparables`} />
+<div style={{ display: “flex”, gap: 6, marginBottom: 16, flexWrap: “wrap” }}>
+{metrics.map(m => (
+<button key={m.key} onClick={() => setView(m.key)} style={{
+fontSize: 10, padding: “5px 12px”, borderRadius: 4, cursor: “pointer”,
+border: `1px solid ${view === m.key ? DB.navy : DB.border}`,
+background: view === m.key ? DB.navy : DB.white,
+color: view === m.key ? DB.white : DB.muted,
+fontWeight: view === m.key ? 600 : 400, transition: “all .15s”,
+}}>{m.label}</button>
+))}
+</div>
+<div style={{ background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, padding: “16px” }}>
+<PeerChart metric={active.key} data={client.peers} format={active.format} label={active.label} goodIsHigh={active.goodIsHigh} />
+<div style={{ display: “flex”, gap: 14, fontSize: 9, color: DB.mutedLt, borderTop: `1px solid ${DB.border}`, paddingTop: 8 }}>
+<span>▶ = {client.name}</span>
+<span style={{ color: DB.success }}>■ Sector leader</span>
+<span style={{ color: DB.teal }}>■ Our client</span>
+</div>
+</div>
+
+```
+  <div style={{ marginTop: 12, background: DB.white, border: `1px solid ${DB.border}`, borderRadius: 6, overflow: "hidden" }}>
+    <div style={{ background: DB.navy, display: "grid", gridTemplateColumns: "1fr 60px 52px 50px", fontSize: 9, color: "rgba(255,255,255,0.6)", textTransform: "uppercase", padding: "8px 12px", letterSpacing: "0.07em" }}>
+      <span>Company</span><span>Revenue</span><span>Rating</span><span>Lev.</span>
+    </div>
+    {client.peers.map((d, i) => {
+      const rc = ratingColor(d.rating);
+      return (
+        <div key={d.name} style={{ display: "grid", gridTemplateColumns: "1fr 60px 52px 50px", padding: "9px 12px", borderBottom: `1px solid ${DB.border}`, background: d.isClient ? DB.tealLt : (i % 2 === 0 ? DB.white : DB.bg) }}>
+          <span style={{ fontSize: 11, color: d.isClient ? DB.navy : DB.muted, fontWeight: d.isClient ? 700 : 400 }}>{d.isClient ? "▶ " : ""}{d.name}</span>
+          <span style={{ fontSize: 11, color: DB.muted }}>€{d.revenue}M</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: rc.text }}>{d.rating}</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: leverageColor(d.leverage).text }}>{d.leverage}x</span>
+        </div>
+      );
+    })}
+  </div>
+</div>
+```
+
+);
+}
+
+// ─── Intelligence Dashboard ───────────────────────────────────────────────────
+
+function IntelligenceDashboard({ client, onBack }) {
+const [tab, setTab] = useState(“products”);
+const TABS = [
+{ id: “products”, label: “Products”, icon: “💼” },
+{ id: “earnings”, label: “Earnings”, icon: “💰” },
+{ id: “engage”,   label: “Engage”,   icon: “🤝” },
+{ id: “news”,     label: “Sector”,   icon: “📰” },
+{ id: “peers”,    label: “Peers”,    icon: “📊” },
+{ id: “ai”,       label: “Brief”,    icon: “🎯” },
+];
+const rc = ratingColor(client.rating);
+const lc = leverageColor(client.leverageRaw);
+
+return (
+<div className="app-shell">
+
+```
+  {/* Top bar */}
+  <div style={{ background: DB.navy, padding: "12px 16px 0", position: "sticky", top: 0, zIndex: 10 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+      <button onClick={onBack} style={{ background: "rgba(255,255,255,0.12)", border: "none", borderRadius: 5, padding: "5px 10px", color: "rgba(255,255,255,0.8)", fontSize: 11, cursor: "pointer", flexShrink: 0 }}>← Back</button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: DB.white, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{client.name}</div>
+        <div style={{ fontSize: 9, color: "rgba(255,255,255,0.45)", marginTop: 1 }}>{client.sector} · {client.flag} {client.country}</div>
+      </div>
+      <div style={{ textAlign: "right", flexShrink: 0 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,0.9)" }}>{client.meetingDate}</div>
+        <div style={{ fontSize: 9, color: "rgba(255,255,255,0.45)" }}>in {client.meetingDaysAway} days</div>
+      </div>
+    </div>
+
+    {/* KPI strip */}
+    <div style={{ display: "flex", gap: 6, marginBottom: 0 }}>
+      {[
+        { l: "Revenue",  v: client.revenue,       tc: "rgba(255,255,255,0.9)", bg: "rgba(255,255,255,0.08)" },
+        { l: "EBITDA%",  v: client.ebitdaMargin,  tc: "rgba(255,255,255,0.9)", bg: "rgba(255,255,255,0.08)" },
+        { l: "Rating",   v: client.rating,         tc: rc.text, bg: rc.bg },
+        { l: "Leverage", v: client.leverage,       tc: lc.text, bg: lc.bg },
+      ].map(k => (
+        <div key={k.l} style={{ flex: 1, background: k.bg, borderRadius: "5px 5px 0 0", padding: "6px 4px", textAlign: "center" }}>
+          <div style={{ fontSize: 7, color: k.tc === "rgba(255,255,255,0.9)" ? "rgba(255,255,255,0.45)" : DB.mutedLt, textTransform: "uppercase", letterSpacing: "0.05em" }}>{k.l}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: k.tc, marginTop: 2 }}>{k.v}</div>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  {/* Tab bar */}
+  <div style={{ display: "flex", background: DB.white, borderBottom: `2px solid ${DB.border}`, position: "sticky", top: 98, zIndex: 9, overflowX: "auto" }}>
+    {TABS.map(t => (
+      <button key={t.id} onClick={() => setTab(t.id)} style={{
+        flex: 1, minWidth: 56, padding: "8px 2px 7px", background: "none", border: "none", cursor: "pointer",
+        display: "flex", flexDirection: "column", alignItems: "center", gap: 2,
+        borderBottom: tab === t.id ? `2px solid ${DB.navy}` : "2px solid transparent",
+        marginBottom: -2, transition: "border-color .15s",
+      }}>
+        <span style={{ fontSize: 14 }}>{t.icon}</span>
+        <span style={{ fontSize: 8, color: tab === t.id ? DB.navy : DB.muted, fontWeight: tab === t.id ? 700 : 400, textTransform: "uppercase", letterSpacing: "0.06em" }}>{t.label}</span>
+      </button>
+    ))}
+  </div>
+
+  {/* Content */}
+  <div style={{ flex: 1, padding: "18px 14px 32px", overflowY: "auto" }}>
+    {tab === "products" && <ProductsSection client={client} />}
+    {tab === "earnings" && <EarningsSection client={client} />}
+    {tab === "engage"   && <EngagementSection client={client} />}
+    {tab === "news"     && <NewsSection client={client} />}
+    {tab === "peers"    && <PeerSection client={client} />}
+    {tab === "ai"       && <TalkingPointsSection client={client} />}
+  </div>
+
+  <STYLES />
+</div>
+```
+
+);
+}
+
+// ─── Global Styles ────────────────────────────────────────────────────────────
+
+function STYLES() {
+return (
+<style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap'); * { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: 'Helvetica Neue', Arial, sans-serif; } input::placeholder { color: #A8B4C0; } select option { background: #fff; color: #1A2638; } ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: #F4F6F8; } ::-webkit-scrollbar-thumb { background: #D8E0E8; border-radius: 2px; } @keyframes dbfadeup { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } } @keyframes dbpulse { 0%,100%{opacity:.25;transform:scale(.75)} 50%{opacity:1;transform:scale(1)} }`}</style>
+);
+}
+
+// ─── Root ─────────────────────────────────────────────────────────────────────
+
+function App() {
+const [selectedClient, setSelectedClient] = useState(null);
+return selectedClient
+? <IntelligenceDashboard client={selectedClient} onBack={() => setSelectedClient(null)} />
+: <ClientSelector onSelect={setSelectedClient} />;
+}
+
+```
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+```
+
+  </script>
+</body>
+</html>
